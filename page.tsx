@@ -1,0 +1,1011 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+
+type Language = "ar" | "en";
+
+type ContentItem = {
+  id: string;
+  title: string;
+  summary?: string | null;
+  body?: string | null;
+  description?: string | null;
+  cover_image_url?: string | null;
+  file_url?: string | null;
+  file_type?: string | null;
+  location?: string | null;
+  starts_at?: string | null;
+  published_at?: string | null;
+  created_at?: string | null;
+};
+
+const FACEBOOK_URL = "https://www.facebook.com/share/1LqmET6NJ8/";
+const PHONE_DISPLAY = "07710145460";
+const PHONE_INTERNATIONAL = "+9647710145460";
+const WHATSAPP_URL = "https://wa.me/9647710145460";
+
+const translations = {
+  ar: {
+    topContact: "تواصل معنا",
+    home: "الرئيسية",
+    about: "من نحن",
+    news: "الأخبار",
+    statements: "البيانات الرسمية",
+    events: "النشاطات والفعاليات",
+    membership: "بوابة الأعضاء",
+    admin: "دخول الإدارة",
+    subtitle: "منصة إعلامية ومؤسسية مستقلة",
+    heroTitle1: "صوت السجناء السياسيين",
+    heroTitle2: "ذاكرة وطن ومسؤولية إنسانية",
+    heroDescription:
+      "منصة تُعنى بشؤون السجناء والمعتقلين والمحتجزين السياسيين، وتوثّق معاناتهم، وتدافع عن حقوقهم، وتُبرز تضحياتهم في مسيرة الوطن.",
+    registerPortal: "سجّل في البوابة الإلكترونية ←",
+    learnAbout: "تعرّف على الحشد",
+    memory: "ذاكرة لا تُنسى",
+    memoryDetails: "توثيق • حقوق • وفاء",
+    quickAccess: "⚡ الوصول السريع",
+    membershipRegistration: "♙ تسجيل العضوية",
+    submitRequest: "▤ تقديم طلب أو معاملة",
+    followRequest: "⌕ متابعة حالة الطلب",
+    documents: "⇩ الوثائق والنماذج",
+    faq: "؟ الأسئلة الشائعة",
+    featuredNews: "أبرز الأخبار",
+    showNews: "عرض الأخبار ←",
+    noNews: "لا توجد أخبار منشورة حالياً.",
+    loading: "جارٍ تحميل المحتوى...",
+    aboutText:
+      "حشد السجناء والمعتقلين والمحتجزين السياسيين منصة تُعنى بالتوثيق والإعلام والتعريف بالقضايا والحقوق، وتسعى إلى حفظ الذاكرة الوطنية وإبراز التضحيات.",
+    contactUs: "تواصل معنا ←",
+    platformContent: "محتوى المنصة",
+    noContent: "لا توجد مواد منشورة في هذا القسم حالياً.",
+    openFile: "فتح الوثيقة أو الملف",
+    memberPortal: "بوابة الأعضاء",
+    membershipTitle: "طلب الانتساب والتواصل",
+    membershipDescription:
+      "أرسل بياناتك إلى الإدارة لمراجعة طلبك. ستتم مراجعة الطلبات من خلال لوحة الإدارة، ولن تظهر بياناتك الشخصية للزوار.",
+    membershipForm: "استمارة طلب العضوية",
+    fullName: "الاسم الكامل *",
+    fullNamePlaceholder: "أدخل الاسم الكامل",
+    phone: "رقم الهاتف",
+    phonePlaceholder: "07xxxxxxxxx",
+    email: "البريد الإلكتروني",
+    emailPlaceholder: "name@example.com",
+    requestDetails: "تفاصيل الطلب",
+    requestPlaceholder: "اكتب تفاصيل طلبك هنا...",
+    sendRequest: "إرسال الطلب",
+    sending: "جارٍ إرسال الطلب...",
+    requestSuccess: "تم استلام طلبك بنجاح، وسيتم مراجعته من الإدارة.",
+    requestError: "حدث خطأ أثناء إرسال الطلب.",
+    footerLocation: "العراق - كربلاء المقدسة",
+    copyright: "جميع الحقوق محفوظة",
+    dateLocale: "ar-IQ",
+  },
+
+  en: {
+    topContact: "Contact us",
+    home: "Home",
+    about: "About us",
+    news: "News",
+    statements: "Official Statements",
+    events: "Activities & Events",
+    membership: "Members Portal",
+    admin: "Admin Login",
+    subtitle: "Independent Media and Institutional Platform",
+    heroTitle1: "The Voice of Political Prisoners",
+    heroTitle2: "A Nation's Memory and a Human Responsibility",
+    heroDescription:
+      "A platform dedicated to political prisoners and detainees, documenting their suffering, defending their rights, and highlighting their sacrifices.",
+    registerPortal: "Register in the Online Portal ←",
+    learnAbout: "Learn About Us",
+    memory: "A Memory That Lives On",
+    memoryDetails: "Documentation • Rights • Loyalty",
+    quickAccess: "⚡ Quick Access",
+    membershipRegistration: "♙ Membership Registration",
+    submitRequest: "▤ Submit a Request",
+    followRequest: "⌕ Track Your Request",
+    documents: "⇩ Documents & Forms",
+    faq: "؟ Frequently Asked Questions",
+    featuredNews: "Featured News",
+    showNews: "View News ←",
+    noNews: "No published news available.",
+    loading: "Loading content...",
+    aboutText:
+      "The Gathering of Political Prisoners and Detainees is a platform dedicated to documentation, media, and raising awareness of rights and issues, preserving national memory and highlighting sacrifices.",
+    contactUs: "Contact Us ←",
+    platformContent: "Platform Content",
+    noContent: "No published content in this section yet.",
+    openFile: "Open Document or File",
+    memberPortal: "Members Portal",
+    membershipTitle: "Membership Application & Contact",
+    membershipDescription:
+      "Submit your information to the administration for review. Your personal information will not be visible to visitors.",
+    membershipForm: "Membership Application Form",
+    fullName: "Full Name *",
+    fullNamePlaceholder: "Enter your full name",
+    phone: "Phone Number",
+    phonePlaceholder: "07xxxxxxxxx",
+    email: "Email Address",
+    emailPlaceholder: "name@example.com",
+    requestDetails: "Request Details",
+    requestPlaceholder: "Write your request details here...",
+    sendRequest: "Submit Request",
+    sending: "Sending your request...",
+    requestSuccess:
+      "Your request has been received successfully and will be reviewed by the administration.",
+    requestError: "An error occurred while submitting your request.",
+    footerLocation: "Iraq - Holy Karbala",
+    copyright: "All Rights Reserved",
+    dateLocale: "en-US",
+  },
+};
+
+export default function HomePage() {
+  const [language, setLanguage] = useState<Language>("ar");
+
+  const t = translations[language];
+  const isArabic = language === "ar";
+
+  const sections = [
+    { id: "news", title: t.news, icon: "▤" },
+    { id: "statements", title: t.statements, icon: "▧" },
+    { id: "events", title: t.events, icon: "▦" },
+  ] as const;
+
+  const [news, setNews] = useState<ContentItem[]>([]);
+  const [statements, setStatements] = useState<ContentItem[]>([]);
+  const [events, setEvents] = useState<ContentItem[]>([]);
+
+  const [activeSection, setActiveSection] = useState("news");
+  const [loading, setLoading] = useState(true);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [currentYear, setCurrentYear] = useState<number | null>(null);
+
+  const [form, setForm] = useState({
+    full_name: "",
+    phone: "",
+    email: "",
+    message: "",
+  });
+
+  const [sending, setSending] = useState(false);
+  const [formMessage, setFormMessage] = useState("");
+
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+
+    async function loadContent() {
+      setLoading(true);
+
+      try {
+        const [
+          newsResult,
+          statementsResult,
+          eventsResult,
+        ] = await Promise.all([
+          supabase
+            .from("news")
+            .select("*")
+            .not("published_at", "is", null)
+            .order("published_at", { ascending: false })
+            .limit(6),
+
+          supabase
+            .from("statements")
+            .select("*")
+            .eq("status", "published")
+            .order("published_at", { ascending: false })
+            .limit(6),
+
+          supabase
+            .from("events")
+            .select("*")
+            .eq("status", "published")
+            .order("starts_at", { ascending: false })
+            .limit(6),
+        ]);
+
+        if (newsResult.error) {
+          console.error("News loading error:", newsResult.error);
+          setNews([]);
+        } else {
+          setNews(newsResult.data || []);
+        }
+
+        if (statementsResult.error) {
+          console.error("Statements loading error:", statementsResult.error);
+          setStatements([]);
+        } else {
+          setStatements(statementsResult.data || []);
+        }
+
+        if (eventsResult.error) {
+          console.error("Events loading error:", eventsResult.error);
+          setEvents([]);
+        } else {
+          setEvents(eventsResult.data || []);
+        }
+      } catch (error) {
+        console.error("Content loading error:", error);
+        setNews([]);
+        setStatements([]);
+        setEvents([]);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadContent();
+  }, []);
+
+  const activeItems =
+    activeSection === "news"
+      ? news
+      : activeSection === "statements"
+        ? statements
+        : events;
+
+  async function submitMembership(
+    e: React.FormEvent<HTMLFormElement>
+  ) {
+    e.preventDefault();
+    setSending(true);
+    setFormMessage("");
+
+    try {
+      const response = await fetch("/api/membership", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || t.requestError);
+      }
+
+      setForm({
+        full_name: "",
+        phone: "",
+        email: "",
+        message: "",
+      });
+
+      setFormMessage(t.requestSuccess);
+    } catch (error) {
+      setFormMessage(
+        error instanceof Error ? error.message : t.requestError
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function formatDate(date?: string | null) {
+    if (!date) return "—";
+    return new Date(date).toLocaleDateString(t.dateLocale);
+  }
+
+  function getDescription(item: ContentItem) {
+    return item.summary || item.description || item.body || "";
+  }
+
+  return (
+    <main
+      dir={isArabic ? "rtl" : "ltr"}
+      lang={language}
+      className="min-h-screen bg-[#e8edf2] text-white"
+    >
+      {/* الشريط العلوي */}
+      <div className="border-b border-white/10 bg-[#06182b]">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-5 py-2 text-xs text-slate-200">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setLanguage("en")}
+              className={`font-bold transition ${
+                language === "en" ? "text-[#e4c36e]" : "text-slate-200"
+              }`}
+            >
+              EN
+            </button>
+
+            <span className="text-slate-500">|</span>
+
+            <button
+              type="button"
+              onClick={() => setLanguage("ar")}
+              className={`font-bold transition ${
+                language === "ar" ? "text-[#e4c36e]" : "text-slate-200"
+              }`}
+            >
+              AR
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-5">
+            <a
+              href={`tel:${PHONE_INTERNATIONAL}`}
+              dir="ltr"
+              className="transition hover:text-[#e4c36e]"
+            >
+              ☎ {PHONE_DISPLAY}
+            </a>
+
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noreferrer"
+              dir="ltr"
+              className="transition hover:text-[#e4c36e]"
+            >
+              WhatsApp
+            </a>
+
+            <a
+              href={FACEBOOK_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Facebook"
+              title="Facebook"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1877F2] text-base font-black text-white transition hover:scale-110"
+            >
+              f
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* رأس الموقع */}
+      <header className="relative overflow-hidden border-b border-[#d6b45e]/40 bg-[#071b30]">
+        <div className="absolute inset-0 opacity-20">
+          <img
+            src="/iraq-flag.jpg"
+            alt=""
+            className="h-full w-full object-cover"
+          />
+        </div>
+
+        <div className="relative mx-auto flex max-w-[1400px] flex-col items-center justify-center gap-3 px-5 py-7 text-center md:flex-row md:gap-8">
+          <div className="flex h-24 w-40 items-center justify-center md:h-28 md:w-48">
+            <img
+              src="/institution-logo.png"
+              alt="شعار الحشد"
+              className="max-h-full max-w-full object-contain drop-shadow-xl"
+            />
+          </div>
+
+          <div>
+            <h1 className="text-2xl font-black leading-relaxed text-white md:text-4xl">
+              {isArabic ? (
+                <>
+                  حشد السجناء والمعتقلين
+                  <br />
+                  والمحتجزين السياسيين
+                </>
+              ) : (
+                <>
+                  Gathering of Political Prisoners
+                  <br />
+                  and Detainees
+                </>
+              )}
+            </h1>
+
+            <p className="mt-2 text-[10px] font-semibold tracking-[2px] text-[#e4c36e] md:text-sm">
+              GATHERING OF POLITICAL PRISONERS, DETAINEES AND INTERNEES
+            </p>
+          </div>
+
+          <div className="hidden h-20 w-1 bg-gradient-to-b from-transparent via-[#d9b65d] to-transparent md:block" />
+          <div className="hidden text-5xl text-[#d9b65d] md:block">✦</div>
+        </div>
+      </header>
+
+      {/* شريط التنقل */}
+      <nav className="sticky top-0 z-40 border-b border-[#d9b65d]/30 bg-[#071b30]/95 shadow-xl backdrop-blur">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between px-4 py-3">
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="rounded-lg border border-white/20 px-4 py-2 md:hidden"
+          >
+            ☰ {isArabic ? "القائمة" : "Menu"}
+          </button>
+
+          <div
+            className={`${
+              menuOpen ? "flex" : "hidden"
+            } absolute right-0 top-full w-full flex-col border-b border-white/10 bg-[#071b30] p-3 md:static md:flex md:w-auto md:flex-row md:items-center md:gap-1 md:border-0 md:bg-transparent md:p-0`}
+          >
+            <a className="nav-link active" href="#">
+              {t.home}
+            </a>
+            <a className="nav-link" href="#about">
+              {t.about}
+            </a>
+            <a className="nav-link" href="#news">
+              {t.news}
+            </a>
+            <a className="nav-link" href="#statements">
+              {t.statements}
+            </a>
+            <a className="nav-link" href="#events">
+              {t.events}
+            </a>
+            <a className="nav-link" href="#membership">
+              {t.membership}
+            </a>
+          </div>
+
+          <a
+            href="/admin/login"
+            className="rounded-lg border border-[#d9b65d] px-4 py-2 text-sm font-bold text-[#f0d58b] transition hover:bg-[#d9b65d] hover:text-[#071b30]"
+          >
+            {t.admin}
+          </a>
+        </div>
+      </nav>
+
+      {/* الواجهة الرئيسية */}
+      <section className="relative overflow-hidden bg-[#071b30]">
+        <div className="absolute inset-0">
+          <img
+            src="/iraq-flag.jpg"
+            alt=""
+            className="h-full w-full object-cover opacity-20"
+          />
+          <div className="absolute inset-0 bg-gradient-to-l from-[#06182b] via-[#06182b]/90 to-[#06182b]/40" />
+        </div>
+
+        <div className="relative mx-auto grid min-h-[350px] max-w-[1400px] items-center gap-8 px-6 py-16 md:grid-cols-2">
+          <div className="order-2 text-center md:order-1 md:text-right">
+            <p className="mb-4 font-bold text-[#e4c36e]">
+              {t.subtitle}
+            </p>
+
+            <h2 className="text-3xl font-black leading-relaxed text-[#f0d58b] md:text-5xl">
+              {t.heroTitle1}
+              <br />
+              {t.heroTitle2}
+            </h2>
+
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-9 text-slate-200 md:mx-0 md:text-lg">
+              {t.heroDescription}
+            </p>
+
+            <div className="mt-8 flex flex-wrap justify-center gap-3 md:justify-start">
+              <a href="#membership" className="gold-button">
+                {t.registerPortal}
+              </a>
+              <a href="#about" className="dark-button">
+                {t.learnAbout}
+              </a>
+            </div>
+          </div>
+
+          <div className="order-1 flex justify-center md:order-2">
+            <div className="flag-perspective w-full max-w-lg">
+              <div className="flag-card relative overflow-hidden rounded-2xl border border-[#d9b65d]/50 shadow-2xl">
+                <img
+                  src="/iraq-flag.jpg"
+                  alt="Iraqi Flag"
+                  className="h-56 w-full object-cover md:h-72"
+                />
+
+                <div className="absolute inset-0 bg-gradient-to-t from-[#06182b]/90 via-transparent to-transparent" />
+
+                <div className="absolute bottom-5 right-5">
+                  <p className="text-xl font-black text-white">
+                    {t.memory}
+                  </p>
+                  <p className="mt-1 text-sm text-[#e4c36e]">
+                    {t.memoryDetails}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* المحتوى الرئيسي */}
+      <section className="mx-auto grid max-w-[1400px] gap-5 px-4 py-8 lg:grid-cols-[260px_1fr_320px]">
+        <aside className="h-fit rounded-2xl border border-[#d9b65d]/40 bg-[#071b30] p-4 shadow-lg">
+          <h3 className="mb-4 text-lg font-black text-[#f0d58b]">
+            {t.quickAccess}
+          </h3>
+
+          <a href="#membership" className="quick-link">
+            {t.membershipRegistration}
+          </a>
+          <a href="#membership" className="quick-link">
+            {t.submitRequest}
+          </a>
+          <a href="#membership" className="quick-link">
+            {t.followRequest}
+          </a>
+          <a href="#membership" className="quick-link">
+            {t.documents}
+          </a>
+          <a href="#about" className="quick-link">
+            {t.faq}
+          </a>
+        </aside>
+
+        {/* أبرز الأخبار */}
+        <div
+          id="news"
+          className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg"
+        >
+          <div className="flex items-center justify-between bg-[#071b30] px-5 py-4">
+            <h3 className="font-black text-[#f0d58b]">
+              {t.featuredNews}
+            </h3>
+            <a href="#content-sections" className="text-sm text-white">
+              {t.showNews}
+            </a>
+          </div>
+
+          {loading ? (
+            <div className="p-10 text-center text-slate-500">
+              {t.loading}
+            </div>
+          ) : news.length > 0 ? (
+            <div className="grid gap-0 md:grid-cols-2">
+              {news.slice(0, 2).map((item) => (
+                <article
+                  key={item.id}
+                  className="border-b border-slate-200 p-4 text-slate-900"
+                >
+                  {item.cover_image_url && (
+                    <img
+                      src={item.cover_image_url}
+                      alt={item.title}
+                      className="mb-3 h-36 w-full rounded-xl object-cover"
+                    />
+                  )}
+
+                  <h4 className="font-black leading-7">
+                    {item.title}
+                  </h4>
+
+                  <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">
+                    {getDescription(item)}
+                  </p>
+
+                  <p className="mt-3 text-xs text-slate-400">
+                    {formatDate(item.published_at || item.created_at)}
+                  </p>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="p-10 text-center text-slate-500">
+              {t.noNews}
+            </div>
+          )}
+        </div>
+
+        {/* نبذة */}
+        <aside
+          id="about"
+          className="h-fit rounded-2xl border border-[#d9b65d]/40 bg-[#071b30] p-5 shadow-lg"
+        >
+          <h3 className="mb-3 text-lg font-black text-[#f0d58b]">
+            {t.about}
+          </h3>
+
+          <p className="text-sm leading-8 text-slate-200">
+            {t.aboutText}
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            <a
+              href={FACEBOOK_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1877F2] text-lg font-black text-white"
+              aria-label="Facebook"
+            >
+              f
+            </a>
+
+            <a
+              href={`tel:${PHONE_INTERNATIONAL}`}
+              dir="ltr"
+              className="text-sm font-bold text-[#f0d58b]"
+            >
+              ☎ {PHONE_DISPLAY}
+            </a>
+
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm font-bold text-[#f0d58b]"
+            >
+              WhatsApp
+            </a>
+          </div>
+
+          <a
+            href="#membership"
+            className="mt-5 inline-block text-sm font-bold text-[#f0d58b]"
+          >
+            {t.contactUs}
+          </a>
+        </aside>
+      </section>
+
+      {/* روابط الأقسام */}
+      <section className="mx-auto max-w-[1400px] px-4 pb-8">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          {sections.map((section) => (
+            <button
+              key={section.id}
+              onClick={() => {
+                setActiveSection(section.id);
+                document
+                  .getElementById("content-sections")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="rounded-xl border border-[#d9b65d]/40 bg-[#071b30] p-5 text-center transition hover:-translate-y-1 hover:border-[#f0d58b] hover:bg-[#102b46]"
+            >
+              <span className="block text-3xl text-[#f0d58b]">
+                {section.icon}
+              </span>
+              <span className="mt-3 block font-bold text-white">
+                {section.title}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* الأقسام المرتبطة بقاعدة البيانات */}
+      <section
+        id="content-sections"
+        className="bg-white py-10 text-slate-900"
+      >
+        <div className="mx-auto max-w-[1400px] px-4">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-black text-[#09213a]">
+              {t.platformContent}
+            </h2>
+
+            <div className="flex flex-wrap gap-2">
+              {sections.map((section) => (
+                <button
+                  key={section.id}
+                  onClick={() => setActiveSection(section.id)}
+                  className={`rounded-lg px-4 py-2 text-sm font-bold ${
+                    activeSection === section.id
+                      ? "bg-[#09213a] text-[#f0d58b]"
+                      : "bg-slate-100 text-slate-700"
+                  }`}
+                >
+                  {section.title}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <h3 className="mb-5 text-xl font-black text-[#a17a25]">
+            {sections.find((s) => s.id === activeSection)?.title}
+          </h3>
+
+          {loading ? (
+            <p className="py-10 text-center text-slate-500">
+              {t.loading}
+            </p>
+          ) : activeItems.length === 0 ? (
+            <p className="rounded-xl bg-slate-100 p-8 text-center text-slate-500">
+              {t.noContent}
+            </p>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {activeItems.map((item) => (
+                <article
+                  key={item.id}
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+                >
+                  {item.cover_image_url && (
+                    <img
+                      src={item.cover_image_url}
+                      alt={item.title}
+                      className="h-48 w-full object-cover"
+                    />
+                  )}
+
+                  <div className="p-5">
+                    <h4 className="text-lg font-black leading-8 text-[#09213a]">
+                      {item.title}
+                    </h4>
+
+                    <p className="mt-2 line-clamp-4 text-sm leading-7 text-slate-600">
+                      {getDescription(item)}
+                    </p>
+
+                    {item.location && (
+                      <p className="mt-3 text-sm text-slate-500">
+                        📍 {item.location}
+                      </p>
+                    )}
+
+                    <p className="mt-3 text-xs text-slate-400">
+                      {formatDate(
+                        item.published_at ||
+                          item.starts_at ||
+                          item.created_at
+                      )}
+                    </p>
+
+                    {item.file_url && (
+                      <a
+                        href={item.file_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-4 inline-block rounded-lg bg-[#09213a] px-4 py-2 text-sm font-bold text-[#f0d58b]"
+                      >
+                        {t.openFile}
+                      </a>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* طلب العضوية */}
+      <section id="membership" className="bg-[#071b30] py-14">
+        <div className="mx-auto grid max-w-[1100px] gap-8 px-5 md:grid-cols-2">
+          <div>
+            <p className="font-bold text-[#d9b65d]">
+              {t.memberPortal}
+            </p>
+
+            <h2 className="mt-3 text-3xl font-black leading-relaxed text-white">
+              {t.membershipTitle}
+            </h2>
+
+            <p className="mt-4 leading-8 text-slate-300">
+              {t.membershipDescription}
+            </p>
+          </div>
+
+          <form
+            onSubmit={submitMembership}
+            className="rounded-2xl border border-[#d9b65d]/40 bg-white p-6 text-slate-900 shadow-xl"
+          >
+            <h3 className="mb-5 text-xl font-black text-[#09213a]">
+              {t.membershipForm}
+            </h3>
+
+            <label className="form-label">{t.fullName}</label>
+            <input
+              required
+              value={form.full_name}
+              onChange={(e) =>
+                setForm({ ...form, full_name: e.target.value })
+              }
+              className="form-input"
+              placeholder={t.fullNamePlaceholder}
+            />
+
+            <label className="form-label">{t.phone}</label>
+            <input
+              value={form.phone}
+              onChange={(e) =>
+                setForm({ ...form, phone: e.target.value })
+              }
+              className="form-input"
+              placeholder={t.phonePlaceholder}
+            />
+
+            <label className="form-label">{t.email}</label>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) =>
+                setForm({ ...form, email: e.target.value })
+              }
+              className="form-input"
+              placeholder={t.emailPlaceholder}
+            />
+
+            <label className="form-label">{t.requestDetails}</label>
+            <textarea
+              rows={4}
+              value={form.message}
+              onChange={(e) =>
+                setForm({ ...form, message: e.target.value })
+              }
+              className="form-input"
+              placeholder={t.requestPlaceholder}
+            />
+
+            <button
+              disabled={sending}
+              className="mt-4 w-full rounded-lg bg-[#09213a] px-5 py-3 font-black text-[#f0d58b] transition hover:bg-[#143958] disabled:opacity-50"
+            >
+              {sending ? t.sending : t.sendRequest}
+            </button>
+
+            {formMessage && (
+              <p className="mt-4 rounded-lg bg-slate-100 p-3 text-center text-sm">
+                {formMessage}
+              </p>
+            )}
+          </form>
+        </div>
+      </section>
+
+      {/* التذييل */}
+      <footer className="border-t border-[#d9b65d]/30 bg-[#041321] px-5 py-8 text-center">
+        <h3 className="font-black text-[#f0d58b]">
+          {isArabic
+            ? "حشد السجناء والمعتقلين والمحتجزين السياسيين"
+            : "Gathering of Political Prisoners, Detainees and Internees"}
+        </h3>
+
+        <p className="mt-3 text-sm text-slate-300">
+          {t.footerLocation}
+        </p>
+
+        <div className="mt-4 flex flex-wrap justify-center gap-5 text-sm">
+          <a
+            href={FACEBOOK_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[#f0d58b] hover:text-white"
+          >
+            Facebook
+          </a>
+
+          <a
+            href={`tel:${PHONE_INTERNATIONAL}`}
+            dir="ltr"
+            className="text-[#f0d58b] hover:text-white"
+          >
+            {PHONE_DISPLAY}
+          </a>
+
+          <a
+            href={WHATSAPP_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[#f0d58b] hover:text-white"
+          >
+            WhatsApp
+          </a>
+        </div>
+
+        <p className="mt-4 text-xs text-slate-500">
+          {t.copyright} ©️ {currentYear ?? ""}
+        </p>
+      </footer>
+
+      <style jsx global>{`
+        .nav-link {
+          display: block;
+          border-radius: 9px;
+          padding: 11px 14px;
+          color: #f1f5f9;
+          font-size: 13px;
+          font-weight: 700;
+          transition: 0.2s;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+          background: #e2bd63;
+          color: #071b30;
+        }
+
+        .gold-button {
+          display: inline-block;
+          border-radius: 9px;
+          background: linear-gradient(135deg, #f5dc91, #c99b3c);
+          padding: 13px 23px;
+          color: #071b30;
+          font-weight: 900;
+        }
+
+        .dark-button {
+          display: inline-block;
+          border: 1px solid #8293a7;
+          border-radius: 9px;
+          background: #102b46;
+          padding: 13px 23px;
+          color: white;
+          font-weight: 800;
+        }
+
+        .quick-link {
+          display: block;
+          margin-top: 9px;
+          border: 1px solid #344b62;
+          border-radius: 9px;
+          background: #102b46;
+          padding: 12px;
+          color: white;
+          font-size: 13px;
+          font-weight: 700;
+          transition: 0.2s;
+        }
+
+        .quick-link:hover {
+          border-color: #e2bd63;
+          color: #f0d58b;
+        }
+
+        .form-label {
+          display: block;
+          margin: 14px 0 7px;
+          font-size: 13px;
+          font-weight: 800;
+          color: #102b46;
+        }
+
+        .form-input {
+          display: block;
+          width: 100%;
+          border: 1px solid #d5dce5;
+          border-radius: 8px;
+          background: #f8fafc;
+          padding: 12px;
+          color: #102b46;
+          outline: none;
+        }
+
+        .form-input:focus {
+          border-color: #c99b3c;
+          box-shadow: 0 0 0 3px #c99b3c22;
+        }
+
+        /* حركة العلم: دورة كاملة 360 درجة خلال 4 ثوانٍ */
+        .flag-perspective {
+          perspective: 1200px;
+        }
+
+        .flag-card {
+          transform-style: preserve-3d;
+          animation: flagWave 4s linear infinite;
+          will-change: transform;
+        }
+
+        @keyframes flagWave {
+          0% {
+            transform: rotateY(0deg) rotateX(2deg);
+          }
+
+          25% {
+            transform: rotateY(90deg) rotateX(-2deg);
+          }
+
+          50% {
+            transform: rotateY(180deg) rotateX(2deg);
+          }
+
+          75% {
+            transform: rotateY(270deg) rotateX(-2deg);
+          }
+
+          100% {
+            transform: rotateY(360deg) rotateX(2deg);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .flag-card {
+            animation: none;
+          }
+        }
+      `}</style>
+    </main>
+  );
+}
