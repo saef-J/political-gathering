@@ -40,14 +40,10 @@ const translations = {
     heroTitle2: "ذاكرة وطن ومسؤولية إنسانية",
     heroDescription:
       "منصة تُعنى بشؤون السجناء والمعتقلين والمحتجزين السياسيين، وتوثّق معاناتهم، وتدافع عن حقوقهم، وتُبرز تضحياتهم في مسيرة الوطن.",
-    registerPortal: "سجّل في البوابة الإلكترونية ←",
     learnAbout: "تعرّف على الحشد",
     memory: "ذاكرة لا تُنسى",
     memoryDetails: "توثيق • حقوق • وفاء",
     quickAccess: "⚡ الوصول السريع",
-    membershipRegistration: "♙ تسجيل العضوية",
-    submitRequest: "▤ تقديم طلب أو معاملة",
-    followRequest: "⌕ متابعة حالة الطلب",
     documents: "⇩ الوثائق والنماذج",
     faq: "؟ الأسئلة الشائعة",
     featuredNews: "أبرز الأخبار",
@@ -80,6 +76,9 @@ const translations = {
     footerLocation: "العراق - كربلاء المقدسة",
     copyright: "جميع الحقوق محفوظة",
     dateLocale: "ar-IQ",
+    breaking: "الأخبار العاجلة",
+    noBreaking: "تابع آخر أخبار ونشاطات الحشد",
+    gatheringName: "حشد السجناء والمعتقلين والمحتجزين السياسيين",
   },
 
   en: {
@@ -96,14 +95,10 @@ const translations = {
     heroTitle2: "A Nation's Memory and a Human Responsibility",
     heroDescription:
       "A platform dedicated to political prisoners and detainees, documenting their suffering, defending their rights, and highlighting their sacrifices.",
-    registerPortal: "Register in the Online Portal ←",
     learnAbout: "Learn About Us",
     memory: "A Memory That Lives On",
     memoryDetails: "Documentation • Rights • Loyalty",
     quickAccess: "⚡ Quick Access",
-    membershipRegistration: "♙ Membership Registration",
-    submitRequest: "▤ Submit a Request",
-    followRequest: "⌕ Track Your Request",
     documents: "⇩ Documents & Forms",
     faq: "؟ Frequently Asked Questions",
     featuredNews: "Featured News",
@@ -137,12 +132,14 @@ const translations = {
     footerLocation: "Iraq - Holy Karbala",
     copyright: "All Rights Reserved",
     dateLocale: "en-US",
+    breaking: "BREAKING NEWS",
+    noBreaking: "Follow the latest news and activities",
+    gatheringName: "Gathering of Political Prisoners, Detainees and Internees",
   },
 };
 
 export default function HomePage() {
   const [language, setLanguage] = useState<Language>("ar");
-
   const t = translations[language];
   const isArabic = language === "ar";
 
@@ -158,7 +155,6 @@ export default function HomePage() {
 
   const [activeSection, setActiveSection] = useState("news");
   const [loading, setLoading] = useState(true);
-
   const [menuOpen, setMenuOpen] = useState(false);
   const [currentYear, setCurrentYear] = useState<number | null>(null);
 
@@ -179,32 +175,29 @@ export default function HomePage() {
       setLoading(true);
 
       try {
-        const [
-          newsResult,
-          statementsResult,
-          eventsResult,
-        ] = await Promise.all([
-          supabase
-            .from("news")
-            .select("*")
-            .not("published_at", "is", null)
-            .order("published_at", { ascending: false })
-            .limit(6),
+        const [newsResult, statementsResult, eventsResult] =
+          await Promise.all([
+            supabase
+              .from("news")
+              .select("*")
+              .not("published_at", "is", null)
+              .order("published_at", { ascending: false })
+              .limit(6),
 
-          supabase
-            .from("statements")
-            .select("*")
-            .eq("status", "published")
-            .order("published_at", { ascending: false })
-            .limit(6),
+            supabase
+              .from("statements")
+              .select("*")
+              .eq("status", "published")
+              .order("published_at", { ascending: false })
+              .limit(6),
 
-          supabase
-            .from("events")
-            .select("*")
-            .eq("status", "published")
-            .order("starts_at", { ascending: false })
-            .limit(6),
-        ]);
+            supabase
+              .from("events")
+              .select("*")
+              .eq("status", "published")
+              .order("starts_at", { ascending: false })
+              .limit(6),
+          ]);
 
         if (newsResult.error) {
           console.error("News loading error:", newsResult.error);
@@ -222,7 +215,7 @@ export default function HomePage() {
 
         if (eventsResult.error) {
           console.error("Events loading error:", eventsResult.error);
-          setEvents([]);
+          setEvents(eventsResult.data || []);
         } else {
           setEvents(eventsResult.data || []);
         }
@@ -291,6 +284,10 @@ export default function HomePage() {
   function getDescription(item: ContentItem) {
     return item.summary || item.description || item.body || "";
   }
+
+  const tickerItems = news.length
+    ? news.map((item) => item.title)
+    : [t.noBreaking];
 
   return (
     <main
@@ -475,10 +472,31 @@ export default function HomePage() {
               {t.heroDescription}
             </p>
 
-            <div className="mt-8 flex flex-wrap justify-center gap-3 md:justify-start">
-              <a href="#membership" className="gold-button">
-                {t.registerPortal}
-              </a>
+            {/* شريط الأخبار العاجلة المتحرك */}
+            <div className="breaking-news mt-8 flex w-full items-center overflow-hidden rounded-xl border border-[#d9b65d]/60 bg-[#06182b] shadow-lg">
+              <div className="breaking-label shrink-0 bg-[#d9b65d] px-4 py-4 font-black text-[#071b30]">
+                <span className="block whitespace-nowrap">
+                  ⚡ {t.breaking}
+                </span>
+              </div>
+
+              <div className="ticker-window min-w-0 flex-1">
+                <div className="ticker-track">
+                  {[...tickerItems, ...tickerItems].map((item, index) => (
+                    <span
+                      key={`${index}-${item}`}
+                      className="ticker-item"
+                      dir={isArabic ? "rtl" : "ltr"}
+                    >
+                      <span className="mx-3 text-[#e4c36e]">◆</span>
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-center md:justify-start">
               <a href="#about" className="dark-button">
                 {t.learnAbout}
               </a>
@@ -517,15 +535,6 @@ export default function HomePage() {
             {t.quickAccess}
           </h3>
 
-          <a href="#membership" className="quick-link">
-            {t.membershipRegistration}
-          </a>
-          <a href="#membership" className="quick-link">
-            {t.submitRequest}
-          </a>
-          <a href="#membership" className="quick-link">
-            {t.followRequest}
-          </a>
           <a href="#membership" className="quick-link">
             {t.documents}
           </a>
@@ -906,15 +915,6 @@ export default function HomePage() {
           color: #071b30;
         }
 
-        .gold-button {
-          display: inline-block;
-          border-radius: 9px;
-          background: linear-gradient(135deg, #f5dc91, #c99b3c);
-          padding: 13px 23px;
-          color: #071b30;
-          font-weight: 900;
-        }
-
         .dark-button {
           display: inline-block;
           border: 1px solid #8293a7;
@@ -967,7 +967,56 @@ export default function HomePage() {
           box-shadow: 0 0 0 3px #c99b3c22;
         }
 
-        /* حركة العلم: دورة كاملة 360 درجة خلال 4 ثوانٍ */
+        /* شريط الأخبار المتحرك */
+        .breaking-news {
+          min-height: 54px;
+        }
+
+        .breaking-label {
+          position: relative;
+          z-index: 2;
+          height: 100%;
+          display: flex;
+          align-items: center;
+          align-self: stretch;
+          font-size: 13px;
+        }
+
+        .ticker-window {
+          overflow: hidden;
+          white-space: nowrap;
+        }
+
+        .ticker-track {
+          display: flex;
+          width: max-content;
+          align-items: center;
+          animation: tickerMove 35s linear infinite;
+        }
+
+        .ticker-item {
+          display: inline-flex;
+          align-items: center;
+          padding: 15px 12px;
+          color: #f8e7b5;
+          font-size: 14px;
+          font-weight: 700;
+        }
+
+        .ticker-window:hover .ticker-track {
+          animation-play-state: paused;
+        }
+
+        @keyframes tickerMove {
+          from {
+            transform: translateX(0);
+          }
+          to {
+            transform: translateX(-50%);
+          }
+        }
+
+        /* حركة العلم */
         .flag-perspective {
           perspective: 1200px;
         }
@@ -982,26 +1031,35 @@ export default function HomePage() {
           0% {
             transform: rotateY(0deg) rotateX(2deg);
           }
-
           25% {
             transform: rotateY(90deg) rotateX(-2deg);
           }
-
           50% {
             transform: rotateY(180deg) rotateX(2deg);
           }
-
           75% {
             transform: rotateY(270deg) rotateX(-2deg);
           }
-
           100% {
             transform: rotateY(360deg) rotateX(2deg);
           }
         }
 
+        @media (max-width: 640px) {
+          .breaking-label {
+            padding-left: 10px;
+            padding-right: 10px;
+            font-size: 11px;
+          }
+
+          .ticker-item {
+            font-size: 12px;
+          }
+        }
+
         @media (prefers-reduced-motion: reduce) {
-          .flag-card {
+          .flag-card,
+          .ticker-track {
             animation: none;
           }
         }
