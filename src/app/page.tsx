@@ -16,7 +16,6 @@ type ContentItem = {
   file_type?: string | null;
   location?: string | null;
   starts_at?: string | null;
-  archive_date?: string | null;
   published_at?: string | null;
   created_at?: string | null;
 };
@@ -34,7 +33,6 @@ const translations = {
     news: "الأخبار",
     statements: "البيانات الرسمية",
     events: "النشاطات والفعاليات",
-    archive: "الأرشيف والتوثيق",
     membership: "بوابة الأعضاء",
     admin: "دخول الإدارة",
     subtitle: "منصة إعلامية ومؤسسية مستقلة",
@@ -61,7 +59,6 @@ const translations = {
     contactUs: "تواصل معنا ←",
     platformContent: "محتوى المنصة",
     noContent: "لا توجد مواد منشورة في هذا القسم حالياً.",
-    archiveError: "تعذر تحميل الأرشيف حالياً. يرجى المحاولة لاحقاً.",
     openFile: "فتح الوثيقة أو الملف",
     memberPortal: "بوابة الأعضاء",
     membershipTitle: "طلب الانتساب والتواصل",
@@ -92,7 +89,6 @@ const translations = {
     news: "News",
     statements: "Official Statements",
     events: "Activities & Events",
-    archive: "Archive & Documentation",
     membership: "Members Portal",
     admin: "Admin Login",
     subtitle: "Independent Media and Institutional Platform",
@@ -119,7 +115,6 @@ const translations = {
     contactUs: "Contact Us ←",
     platformContent: "Platform Content",
     noContent: "No published content in this section yet.",
-    archiveError: "Unable to load the archive at this time. Please try again later.",
     openFile: "Open Document or File",
     memberPortal: "Members Portal",
     membershipTitle: "Membership Application & Contact",
@@ -155,17 +150,15 @@ export default function HomePage() {
     { id: "news", title: t.news, icon: "▤" },
     { id: "statements", title: t.statements, icon: "▧" },
     { id: "events", title: t.events, icon: "▦" },
-    { id: "archive_items", title: t.archive, icon: "▣" },
   ] as const;
 
   const [news, setNews] = useState<ContentItem[]>([]);
   const [statements, setStatements] = useState<ContentItem[]>([]);
   const [events, setEvents] = useState<ContentItem[]>([]);
-  const [archive, setArchive] = useState<ContentItem[]>([]);
 
   const [activeSection, setActiveSection] = useState("news");
   const [loading, setLoading] = useState(true);
-  const [archiveError, setArchiveError] = useState("");
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [currentYear, setCurrentYear] = useState<number | null>(null);
 
@@ -184,73 +177,63 @@ export default function HomePage() {
 
     async function loadContent() {
       setLoading(true);
-      setArchiveError("");
 
-      const [
-        newsResult,
-        statementsResult,
-        eventsResult,
-        archiveResult,
-      ] = await Promise.all([
-        supabase
-          .from("news")
-          .select("*")
-          .not("published_at", "is", null)
-          .order("published_at", { ascending: false })
-          .limit(6),
+      try {
+        const [
+          newsResult,
+          statementsResult,
+          eventsResult,
+        ] = await Promise.all([
+          supabase
+            .from("news")
+            .select("*")
+            .not("published_at", "is", null)
+            .order("published_at", { ascending: false })
+            .limit(6),
 
-        supabase
-          .from("statements")
-          .select("*")
-          .eq("status", "published")
-          .order("published_at", { ascending: false })
-          .limit(6),
+          supabase
+            .from("statements")
+            .select("*")
+            .eq("status", "published")
+            .order("published_at", { ascending: false })
+            .limit(6),
 
-        supabase
-          .from("events")
-          .select("*")
-          .eq("status", "published")
-          .order("starts_at", { ascending: false })
-          .limit(6),
+          supabase
+            .from("events")
+            .select("*")
+            .eq("status", "published")
+            .order("starts_at", { ascending: false })
+            .limit(6),
+        ]);
 
-        supabase
-          .from("archive_items")
-          .select("*")
-          .eq("status", "published")
-          .order("archive_date", { ascending: false })
-          .limit(6),
-      ]);
+        if (newsResult.error) {
+          console.error("News loading error:", newsResult.error);
+          setNews([]);
+        } else {
+          setNews(newsResult.data || []);
+        }
 
-      if (newsResult.error) {
-        console.error("News loading error:", newsResult.error);
+        if (statementsResult.error) {
+          console.error("Statements loading error:", statementsResult.error);
+          setStatements([]);
+        } else {
+          setStatements(statementsResult.data || []);
+        }
+
+        if (eventsResult.error) {
+          console.error("Events loading error:", eventsResult.error);
+          setEvents([]);
+        } else {
+          setEvents(eventsResult.data || []);
+        }
+      } catch (error) {
+        console.error("Content loading error:", error);
         setNews([]);
-      } else {
-        setNews(newsResult.data || []);
-      }
-
-      if (statementsResult.error) {
-        console.error("Statements loading error:", statementsResult.error);
         setStatements([]);
-      } else {
-        setStatements(statementsResult.data || []);
-      }
-
-      if (eventsResult.error) {
-        console.error("Events loading error:", eventsResult.error);
         setEvents([]);
-      } else {
-        setEvents(eventsResult.data || []);
+      } finally {
+        setLoading(false);
       }
-
-      if (archiveResult.error) {
-        console.error("Archive loading error:", archiveResult.error);
-        setArchiveError(t.archiveError);
-        setArchive([]);
-      } else {
-        setArchive(archiveResult.data || []);
-      }
-
-      setLoading(false);
     }
 
     loadContent();
@@ -261,9 +244,7 @@ export default function HomePage() {
       ? news
       : activeSection === "statements"
         ? statements
-        : activeSection === "events"
-          ? events
-          : archive;
+        : events;
 
   async function submitMembership(
     e: React.FormEvent<HTMLFormElement>
@@ -390,7 +371,7 @@ export default function HomePage() {
         <div className="relative mx-auto flex max-w-[1400px] flex-col items-center justify-center gap-3 px-5 py-7 text-center md:flex-row md:gap-8">
           <div className="flex h-24 w-40 items-center justify-center md:h-28 md:w-48">
             <img
-              src="/institution-logo.png"
+              src="/institution-logo.png?v=2"
               alt="شعار الحشد"
               className="max-h-full max-w-full object-contain drop-shadow-xl"
             />
@@ -452,9 +433,6 @@ export default function HomePage() {
             </a>
             <a className="nav-link" href="#events">
               {t.events}
-            </a>
-            <a className="nav-link" href="#archive">
-              {t.archive}
             </a>
             <a className="nav-link" href="#membership">
               {t.membership}
@@ -548,7 +526,7 @@ export default function HomePage() {
           <a href="#membership" className="quick-link">
             {t.followRequest}
           </a>
-          <a href="#archive" className="quick-link">
+          <a href="#membership" className="quick-link">
             {t.documents}
           </a>
           <a href="#about" className="quick-link">
@@ -663,7 +641,7 @@ export default function HomePage() {
 
       {/* روابط الأقسام */}
       <section className="mx-auto max-w-[1400px] px-4 pb-8">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           {sections.map((section) => (
             <button
               key={section.id}
@@ -722,10 +700,6 @@ export default function HomePage() {
             <p className="py-10 text-center text-slate-500">
               {t.loading}
             </p>
-          ) : activeSection === "archive_items" && archiveError ? (
-            <p className="rounded-xl bg-amber-50 p-8 text-center text-amber-800">
-              {t.archiveError}
-            </p>
           ) : activeItems.length === 0 ? (
             <p className="rounded-xl bg-slate-100 p-8 text-center text-slate-500">
               {t.noContent}
@@ -764,7 +738,6 @@ export default function HomePage() {
                       {formatDate(
                         item.published_at ||
                           item.starts_at ||
-                          item.archive_date ||
                           item.created_at
                       )}
                     </p>
