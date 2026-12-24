@@ -13,7 +13,7 @@ type News = {
   status: string;
   published_at: string | null;
   created_at: string;
-  ticker_enabled: boolean;
+  ticker_enabled: boolean | null;
 };
 
 export default function AdminNewsPage() {
@@ -31,8 +31,13 @@ export default function AdminNewsPage() {
   async function checkAdmin() {
     const { data, error } = await supabase.auth.getUser();
 
-    if (error) throw new Error(error.message);
-    if (!data.user) throw new Error("سجل دخولك إلى لوحة الإدارة أولاً.");
+    if (error) {
+      throw new Error("تعذر التحقق من تسجيل الدخول: " + error.message);
+    }
+
+    if (!data.user) {
+      throw new Error("سجل دخولك إلى لوحة الإدارة أولاً.");
+    }
 
     const { data: admin, error: adminError } = await supabase
       .from("admin_users")
@@ -41,8 +46,13 @@ export default function AdminNewsPage() {
       .eq("role", "admin")
       .maybeSingle();
 
-    if (adminError) throw new Error(adminError.message);
-    if (!admin) throw new Error("ليس لديك صلاحية إدارة الأخبار.");
+    if (adminError) {
+      throw new Error("تعذر التحقق من الصلاحيات: " + adminError.message);
+    }
+
+    if (!admin) {
+      throw new Error("ليس لديك صلاحية إدارة الأخبار.");
+    }
 
     return data.user;
   }
@@ -78,8 +88,16 @@ export default function AdminNewsPage() {
 
   async function saveNews(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (!title.trim() || !summary.trim() || !content.trim()) {
+      setMessage("يرجى ملء عنوان الخبر والملخص والمحتوى.");
+      return;
+    }
+
     setLoading(true);
     setMessage("");
+
+    let uploadedPath: string | null = null;
 
     try {
       await checkAdmin();
@@ -87,42 +105,61 @@ export default function AdminNewsPage() {
       let imageUrl: string | null = null;
 
       if (image) {
-        if (!image.type.startsWith("image/")) {
-          throw new Error("يرجى اختيار ملف صورة صالح.");
+        const allowedTypes = [
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+        ];
+
+        if (!allowedTypes.includes(image.type)) {
+          throw new Error("نوع الصورة غير مدعوم. استخدم JPG أو PNG أو WebP.");
         }
 
         if (image.size > 5 * 1024 * 1024) {
           throw new Error("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
         }
 
-        const extension =
-          image.name.split(".").pop()?.toLowerCase() || "jpg";
+        const extension = image.name.split(".").pop()?.toLowerCase();
 
-        const filePath = `news/${crypto.randomUUID()}.${extension}`;
+        if (!extension || !["jpg", "jpeg", "png", "webp"].includes(extension)) {
+          throw new Error("امتداد الصورة غير صالح.");
+        }
 
-        const { error: uploadError } = await supabase.storage
+        const fileName = `${Date.now()}-${crypto.randomUUID()}.${extension}`;
+        uploadedPath = `news/${fileName}`;
+
+        const { data: uploadData, error: uploadError } = await supabase.storage
           .from("news-images")
-          .upload(filePath, image, {
+          .upload(uploadedPath, image, {
             cacheControl: "3600",
             upsert: false,
+            contentType: image.type,
           });
 
         if (uploadError) {
           throw new Error(
-            `فشل رفع الصورة: ${uploadError.message}`
+            `فشل رفع الصورة إلى التخزين: ${uploadError.message}`
           );
         }
 
-        const { data } = supabase.storage
-          .from("news-images")
-          .getPublicUrl(filePath);
+        if (!uploadData?.path) {
+          throw new Error("لم يرجع التخزين مسار الصورة بعد الرفع.");
+        }
 
-        imageUrl = data.publicUrl;
+        const { data: publicData } = supabase.storage
+          .from("news-images")
+          .getPublicUrl(uploadData.path);
+
+        imageUrl = publicData.publicUrl;
+
+        if (!imageUrl) {
+          throw new Error("تعذر إنشاء رابط الصورة.");
+        }
       }
 
       const slug = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 
-      const { error } = await supabase.from("news").insert({
+      const { error: insertError } = await supabase.from("news").insert({
         title: title.trim(),
         slug,
         summary: summary.trim(),
@@ -133,7 +170,11 @@ export default function AdminNewsPage() {
         ticker_enabled: tickerEnabled,
       });
 
-      if (error) throw error;
+      if (insertError) {
+        throw new Error(
+          `تم رفع الصورة لكن فشل حفظ الخبر: ${insertError.message}`
+        );
+      }
 
       setTitle("");
       setSummary("");
@@ -147,11 +188,21 @@ export default function AdminNewsPage() {
 
       if (input) input.value = "";
 
+      uploadedPath = null;
+
       setMessage("تم نشر الخبر بنجاح.");
       await loadNews();
     } catch (error) {
+      if (uploadedPath) {
+        await supabase.storage
+          .from("news-images")
+          .remove([uploadedPath]);
+      }
+
       setMessage(
-        error instanceof Error ? error.message : "حدث خطأ أثناء النشر."
+        error instanceof Error
+          ? error.message
+          : "حدث خطأ غير معروف أثناء نشر الخبر."
       );
     } finally {
       setLoading(false);
