@@ -8,11 +8,12 @@ type News = {
   title: string;
   slug: string;
   summary: string;
-  content: string;
-  image_url: string | null;
+  body: string;
+  cover_image_url: string | null;
   status: string;
   published_at: string | null;
   created_at: string;
+  ticker_enabled: boolean;
 };
 
 export default function AdminNewsPage() {
@@ -21,6 +22,7 @@ export default function AdminNewsPage() {
   const [summary, setSummary] = useState("");
   const [content, setContent] = useState("");
   const [image, setImage] = useState<File | null>(null);
+  const [tickerEnabled, setTickerEnabled] = useState(true);
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -29,13 +31,8 @@ export default function AdminNewsPage() {
   async function checkAdmin() {
     const { data, error } = await supabase.auth.getUser();
 
-    if (error) {
-      throw new Error("تعذر التحقق من تسجيل الدخول: " + error.message);
-    }
-
-    if (!data.user) {
-      throw new Error("سجل دخولك إلى لوحة الإدارة أولاً.");
-    }
+    if (error) throw new Error(error.message);
+    if (!data.user) throw new Error("سجل دخولك إلى لوحة الإدارة أولاً.");
 
     const { data: admin, error: adminError } = await supabase
       .from("admin_users")
@@ -44,13 +41,8 @@ export default function AdminNewsPage() {
       .eq("role", "admin")
       .maybeSingle();
 
-    if (adminError) {
-      throw new Error("تعذر التحقق من صلاحيات الإدارة: " + adminError.message);
-    }
-
-    if (!admin) {
-      throw new Error("ليس لديك صلاحية إدارة الأخبار.");
-    }
+    if (adminError) throw new Error(adminError.message);
+    if (!admin) throw new Error("ليس لديك صلاحية إدارة الأخبار.");
 
     return data.user;
   }
@@ -69,10 +61,11 @@ export default function AdminNewsPage() {
 
       setNews((data || []) as News[]);
       setAdminReady(true);
+      setMessage("");
     } catch (error) {
       setAdminReady(false);
       setMessage(
-        error instanceof Error ? error.message : "حدث خطأ أثناء تحميل الأخبار."
+        error instanceof Error ? error.message : "تعذر تحميل الأخبار."
       );
     } finally {
       setPageLoading(false);
@@ -102,7 +95,9 @@ export default function AdminNewsPage() {
           throw new Error("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
         }
 
-        const extension = image.name.split(".").pop() || "jpg";
+        const extension =
+          image.name.split(".").pop()?.toLowerCase() || "jpg";
+
         const filePath = `news/${crypto.randomUUID()}.${extension}`;
 
         const { error: uploadError } = await supabase.storage
@@ -112,7 +107,11 @@ export default function AdminNewsPage() {
             upsert: false,
           });
 
-        if (uploadError) throw uploadError;
+        if (uploadError) {
+          throw new Error(
+            `فشل رفع الصورة: ${uploadError.message}`
+          );
+        }
 
         const { data } = supabase.storage
           .from("news-images")
@@ -121,17 +120,17 @@ export default function AdminNewsPage() {
         imageUrl = data.publicUrl;
       }
 
-      const slug =
-        `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+      const slug = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 
       const { error } = await supabase.from("news").insert({
         title: title.trim(),
         slug,
         summary: summary.trim(),
-        content: content.trim(),
-        image_url: imageUrl,
+        body: content.trim(),
+        cover_image_url: imageUrl,
         status: "published",
         published_at: new Date().toISOString(),
+        ticker_enabled: tickerEnabled,
       });
 
       if (error) throw error;
@@ -140,6 +139,7 @@ export default function AdminNewsPage() {
       setSummary("");
       setContent("");
       setImage(null);
+      setTickerEnabled(true);
 
       const input = document.getElementById(
         "news-image"
@@ -187,6 +187,31 @@ export default function AdminNewsPage() {
     }
   }
 
+  async function toggleTicker(item: News) {
+    try {
+      await checkAdmin();
+
+      const { error } = await supabase
+        .from("news")
+        .update({ ticker_enabled: !item.ticker_enabled })
+        .eq("id", item.id);
+
+      if (error) throw error;
+
+      setMessage(
+        item.ticker_enabled
+          ? "تم إخفاء الخبر من الشريط."
+          : "تمت إضافة الخبر إلى الشريط."
+      );
+
+      await loadNews();
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "تعذر تحديث الشريط."
+      );
+    }
+  }
+
   async function deleteNews(item: News) {
     if (!window.confirm(`هل أنت متأكد من حذف الخبر: ${item.title}؟`)) {
       return;
@@ -212,18 +237,21 @@ export default function AdminNewsPage() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#090909] text-white p-5 md:p-10">
-      <div className="max-w-5xl mx-auto">
-        <h1 className="text-3xl font-bold text-[#d4af37] mb-2">
+    <main
+      dir="rtl"
+      className="min-h-screen w-full overflow-x-hidden bg-[#090909] p-4 text-white md:p-10"
+    >
+      <div className="mx-auto w-full max-w-5xl min-w-0">
+        <h1 className="mb-2 text-3xl font-bold text-[#d4af37]">
           إدارة الأخبار
         </h1>
 
-        <p className="text-gray-400 mb-8">
-          إضافة الأخبار الرسمية وإدارتها ونشرها.
+        <p className="mb-8 text-gray-400">
+          إضافة الأخبار الرسمية وإدارتها ونشرها والتحكم بشريط الأخبار.
         </p>
 
         {message && (
-          <div className="mb-6 rounded-xl border border-[#8c7434] bg-[#242016] p-4 text-[#f0d778]">
+          <div className="mb-6 break-words rounded-xl border border-[#8c7434] bg-[#242016] p-4 text-[#f0d778]">
             {message}
           </div>
         )}
@@ -234,65 +262,85 @@ export default function AdminNewsPage() {
           <>
             <form
               onSubmit={saveNews}
-              className="border border-[#8c7434] rounded-2xl p-6 md:p-8 space-y-5 bg-[#151515] mb-10"
+              className="mb-10 space-y-5 rounded-2xl border border-[#8c7434] bg-[#151515] p-4 md:p-8"
             >
               <h2 className="text-xl font-bold text-[#d4af37]">
                 إضافة خبر جديد
               </h2>
 
               <div>
-                <label className="block mb-2 text-[#d4af37]">عنوان الخبر</label>
+                <label className="mb-2 block text-[#d4af37]">
+                  عنوان الخبر
+                </label>
                 <input
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-lg border border-[#66562b] bg-black p-4 outline-none"
+                  className="w-full min-w-0 rounded-lg border border-[#66562b] bg-black p-4 outline-none"
                   placeholder="اكتب عنوان الخبر..."
                 />
               </div>
 
               <div>
-                <label className="block mb-2 text-[#d4af37]">ملخص الخبر</label>
+                <label className="mb-2 block text-[#d4af37]">
+                  ملخص الخبر
+                </label>
                 <textarea
                   required
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   rows={3}
-                  className="w-full rounded-lg border border-[#66562b] bg-black p-4 outline-none"
+                  className="w-full min-w-0 rounded-lg border border-[#66562b] bg-black p-4 outline-none"
                   placeholder="اكتب ملخص الخبر..."
                 />
               </div>
 
               <div>
-                <label className="block mb-2 text-[#d4af37]">محتوى الخبر</label>
+                <label className="mb-2 block text-[#d4af37]">
+                  محتوى الخبر
+                </label>
                 <textarea
                   required
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   rows={7}
-                  className="w-full rounded-lg border border-[#66562b] bg-black p-4 outline-none"
+                  className="w-full min-w-0 rounded-lg border border-[#66562b] bg-black p-4 outline-none"
                   placeholder="اكتب تفاصيل الخبر..."
                 />
               </div>
 
               <div>
-                <label className="block mb-2 text-[#d4af37]">صورة الخبر</label>
+                <label className="mb-2 block text-[#d4af37]">
+                  صورة الخبر
+                </label>
                 <input
                   id="news-image"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   onChange={(e) => setImage(e.target.files?.[0] ?? null)}
-                  className="w-full rounded-lg border border-[#66562b] bg-black p-4"
+                  className="w-full min-w-0 rounded-lg border border-[#66562b] bg-black p-4"
                 />
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="mt-2 text-xs text-gray-500">
                   JPG وPNG وWebP، بحد أقصى 5 ميغابايت.
                 </p>
               </div>
 
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-[#66562b] bg-black p-4">
+                <input
+                  type="checkbox"
+                  checked={tickerEnabled}
+                  onChange={(e) => setTickerEnabled(e.target.checked)}
+                  className="h-5 w-5 accent-[#d4af37]"
+                />
+                <span className="font-bold text-[#f0d58b]">
+                  إظهار هذا الخبر في شريط الأخبار المتحرك
+                </span>
+              </label>
+
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-lg bg-[#d4af37] text-black font-bold p-4 disabled:opacity-50"
+                className="w-full rounded-lg bg-[#d4af37] p-4 font-bold text-black disabled:opacity-50"
               >
                 {loading ? "جارٍ النشر..." : "نشر الخبر"}
               </button>
@@ -304,30 +352,42 @@ export default function AdminNewsPage() {
               </h2>
 
               {news.length === 0 ? (
-                <p className="text-gray-400 border border-[#66562b] rounded-xl p-5">
+                <p className="rounded-xl border border-[#66562b] p-5 text-gray-400">
                   لا توجد أخبار حالياً.
                 </p>
               ) : (
                 news.map((item) => (
                   <article
                     key={item.id}
-                    className="rounded-xl border border-[#66562b] bg-[#151515] p-5"
+                    className="min-w-0 rounded-xl border border-[#66562b] bg-[#151515] p-4 md:p-5"
                   >
-                    <h3 className="text-lg font-bold mb-2">{item.title}</h3>
-                    <p className="text-gray-400 mb-4">{item.summary}</p>
+                    <h3 className="mb-2 break-words text-lg font-bold">
+                      {item.title}
+                    </h3>
 
-                    <p className="text-sm mb-4">
+                    <p className="mb-4 break-words text-gray-400">
+                      {item.summary}
+                    </p>
+
+                    <p className="mb-3 text-sm">
                       الحالة:{" "}
                       <span className="text-[#d4af37]">
                         {item.status === "published" ? "منشور" : "مسودة"}
                       </span>
                     </p>
 
-                    {item.image_url && (
+                    <p className="mb-4 text-sm">
+                      شريط الأخبار:{" "}
+                      <span className="text-[#d4af37]">
+                        {item.ticker_enabled ? "ظاهر" : "مخفي"}
+                      </span>
+                    </p>
+
+                    {item.cover_image_url && (
                       <img
-                        src={item.image_url}
+                        src={item.cover_image_url}
                         alt={item.title}
-                        className="w-full max-h-64 object-cover rounded-lg mb-4"
+                        className="mb-4 max-h-64 w-full rounded-lg object-cover"
                       />
                     )}
 
@@ -335,15 +395,27 @@ export default function AdminNewsPage() {
                       <button
                         type="button"
                         onClick={() => toggleStatus(item)}
-                        className="rounded-lg bg-[#d4af37] text-black px-5 py-2 font-bold"
+                        className="rounded-lg bg-[#d4af37] px-5 py-2 font-bold text-black"
                       >
-                        {item.status === "published" ? "إخفاء الخبر" : "نشر الخبر"}
+                        {item.status === "published"
+                          ? "إخفاء الخبر"
+                          : "نشر الخبر"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleTicker(item)}
+                        className="rounded-lg border border-[#d4af37] px-5 py-2 font-bold text-[#f0d58b]"
+                      >
+                        {item.ticker_enabled
+                          ? "إزالة من الشريط"
+                          : "إضافة إلى الشريط"}
                       </button>
 
                       <button
                         type="button"
                         onClick={() => deleteNews(item)}
-                        className="rounded-lg border border-red-600 text-red-400 px-5 py-2"
+                        className="rounded-lg border border-red-600 px-5 py-2 text-red-400"
                       >
                         حذف الخبر
                       </button>
@@ -356,7 +428,7 @@ export default function AdminNewsPage() {
         ) : (
           <button
             onClick={loadNews}
-            className="rounded-lg bg-[#d4af37] text-black px-6 py-3 font-bold"
+            className="rounded-lg bg-[#d4af37] px-6 py-3 font-bold text-black"
           >
             إعادة المحاولة
           </button>
