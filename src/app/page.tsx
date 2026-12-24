@@ -18,6 +18,7 @@ type ContentItem = {
   starts_at?: string | null;
   published_at?: string | null;
   created_at?: string | null;
+  ticker_enabled?: boolean;
 };
 
 const FACEBOOK_URL = "https://www.facebook.com/share/1LqmET6NJ8/";
@@ -128,7 +129,7 @@ const translations = {
     sending: "Sending your request...",
     requestSuccess:
       "Your request has been received successfully and will be reviewed by the administration.",
-    requestError: "An error occurred while submitting your request.",
+    requestError: "An error occurred while submitting the request.",
     footerLocation: "Iraq - Holy Karbala",
     copyright: "All Rights Reserved",
     dateLocale: "en-US",
@@ -150,6 +151,7 @@ export default function HomePage() {
   ] as const;
 
   const [news, setNews] = useState<ContentItem[]>([]);
+  const [tickerNews, setTickerNews] = useState<ContentItem[]>([]);
   const [statements, setStatements] = useState<ContentItem[]>([]);
   const [events, setEvents] = useState<ContentItem[]>([]);
 
@@ -175,35 +177,56 @@ export default function HomePage() {
       setLoading(true);
 
       try {
-        const [newsResult, statementsResult, eventsResult] =
-          await Promise.all([
-            supabase
-              .from("news")
-              .select("*")
-              .not("published_at", "is", null)
-              .order("published_at", { ascending: false })
-              .limit(6),
+        const [
+          newsResult,
+          tickerResult,
+          statementsResult,
+          eventsResult,
+        ] = await Promise.all([
+          supabase
+            .from("news")
+            .select("*")
+            .eq("status", "published")
+            .not("published_at", "is", null)
+            .order("published_at", { ascending: false })
+            .limit(6),
 
-            supabase
-              .from("statements")
-              .select("*")
-              .eq("status", "published")
-              .order("published_at", { ascending: false })
-              .limit(6),
+          supabase
+            .from("news")
+            .select("id,title,ticker_enabled")
+            .eq("status", "published")
+            .not("published_at", "is", null)
+            .eq("ticker_enabled", true)
+            .order("published_at", { ascending: false })
+            .limit(20),
 
-            supabase
-              .from("events")
-              .select("*")
-              .eq("status", "published")
-              .order("starts_at", { ascending: false })
-              .limit(6),
-          ]);
+          supabase
+            .from("statements")
+            .select("*")
+            .eq("status", "published")
+            .order("published_at", { ascending: false })
+            .limit(6),
+
+          supabase
+            .from("events")
+            .select("*")
+            .eq("status", "published")
+            .order("starts_at", { ascending: false })
+            .limit(6),
+        ]);
 
         if (newsResult.error) {
           console.error("News loading error:", newsResult.error);
           setNews([]);
         } else {
           setNews(newsResult.data || []);
+        }
+
+        if (tickerResult.error) {
+          console.error("Ticker loading error:", tickerResult.error);
+          setTickerNews([]);
+        } else {
+          setTickerNews(tickerResult.data || []);
         }
 
         if (statementsResult.error) {
@@ -215,13 +238,14 @@ export default function HomePage() {
 
         if (eventsResult.error) {
           console.error("Events loading error:", eventsResult.error);
-          setEvents(eventsResult.data || []);
+          setEvents([]);
         } else {
           setEvents(eventsResult.data || []);
         }
       } catch (error) {
         console.error("Content loading error:", error);
         setNews([]);
+        setTickerNews([]);
         setStatements([]);
         setEvents([]);
       } finally {
@@ -285,20 +309,22 @@ export default function HomePage() {
     return item.summary || item.description || item.body || "";
   }
 
-  const tickerItems = news.length
-    ? news.map((item) => item.title)
+  const tickerItems = tickerNews.length
+    ? tickerNews.map((item) => item.title)
     : [t.noBreaking];
+
+  const repeatedTickerItems = [...tickerItems, ...tickerItems];
 
   return (
     <main
       dir={isArabic ? "rtl" : "ltr"}
       lang={language}
-      className="min-h-screen bg-[#e8edf2] text-white"
+      className="min-h-screen w-full max-w-full overflow-x-clip bg-[#e8edf2] text-white"
     >
       {/* الشريط العلوي */}
-      <div className="border-b border-white/10 bg-[#06182b]">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-5 py-2 text-xs text-slate-200">
-          <div className="flex items-center gap-3">
+      <div className="w-full max-w-full overflow-hidden border-b border-white/10 bg-[#06182b]">
+        <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-2 text-xs text-slate-200 md:px-5">
+          <div className="flex shrink-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setLanguage("en")}
@@ -322,11 +348,11 @@ export default function HomePage() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5">
+          <div className="flex min-w-0 flex-wrap items-center gap-3 md:gap-5">
             <a
               href={`tel:${PHONE_INTERNATIONAL}`}
               dir="ltr"
-              className="transition hover:text-[#e4c36e]"
+              className="whitespace-nowrap transition hover:text-[#e4c36e]"
             >
               ☎ {PHONE_DISPLAY}
             </a>
@@ -336,7 +362,7 @@ export default function HomePage() {
               target="_blank"
               rel="noreferrer"
               dir="ltr"
-              className="transition hover:text-[#e4c36e]"
+              className="whitespace-nowrap transition hover:text-[#e4c36e]"
             >
               WhatsApp
             </a>
@@ -347,7 +373,7 @@ export default function HomePage() {
               rel="noreferrer"
               aria-label="Facebook"
               title="Facebook"
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1877F2] text-base font-black text-white transition hover:scale-110"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1877F2] text-base font-black text-white transition hover:scale-110"
             >
               f
             </a>
@@ -356,7 +382,7 @@ export default function HomePage() {
       </div>
 
       {/* رأس الموقع */}
-      <header className="relative overflow-hidden border-b border-[#d6b45e]/40 bg-[#071b30]">
+      <header className="relative w-full max-w-full overflow-hidden border-b border-[#d6b45e]/40 bg-[#071b30]">
         <div className="absolute inset-0 opacity-20">
           <img
             src="/iraq-flag.jpg"
@@ -365,8 +391,8 @@ export default function HomePage() {
           />
         </div>
 
-        <div className="relative mx-auto flex max-w-[1400px] flex-col items-center justify-center gap-3 px-5 py-7 text-center md:flex-row md:gap-8">
-          <div className="flex h-24 w-40 items-center justify-center md:h-28 md:w-48">
+        <div className="relative mx-auto flex w-full max-w-[1400px] flex-col items-center justify-center gap-3 px-4 py-7 text-center md:flex-row md:gap-8 md:px-5">
+          <div className="flex h-24 w-40 shrink-0 items-center justify-center md:h-28 md:w-48">
             <img
               src="/institution-logo.png?v=2"
               alt="شعار الحشد"
@@ -374,8 +400,8 @@ export default function HomePage() {
             />
           </div>
 
-          <div>
-            <h1 className="text-2xl font-black leading-relaxed text-white md:text-4xl">
+          <div className="min-w-0 max-w-full">
+            <h1 className="break-words text-2xl font-black leading-relaxed text-white md:text-4xl">
               {isArabic ? (
                 <>
                   حشد السجناء والمعتقلين
@@ -391,7 +417,7 @@ export default function HomePage() {
               )}
             </h1>
 
-            <p className="mt-2 text-[10px] font-semibold tracking-[2px] text-[#e4c36e] md:text-sm">
+            <p className="mt-2 break-words text-[10px] font-semibold tracking-[1px] text-[#e4c36e] md:text-sm md:tracking-[2px]">
               GATHERING OF POLITICAL PRISONERS, DETAINEES AND INTERNEES
             </p>
           </div>
@@ -402,11 +428,12 @@ export default function HomePage() {
       </header>
 
       {/* شريط التنقل */}
-      <nav className="sticky top-0 z-40 border-b border-[#d9b65d]/30 bg-[#071b30]/95 shadow-xl backdrop-blur">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between px-4 py-3">
+      <nav className="sticky top-0 z-40 w-full max-w-full border-b border-[#d9b65d]/30 bg-[#071b30]/95 shadow-xl backdrop-blur">
+        <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-2 px-3 py-3 md:px-4">
           <button
+            type="button"
             onClick={() => setMenuOpen(!menuOpen)}
-            className="rounded-lg border border-white/20 px-4 py-2 md:hidden"
+            className="shrink-0 rounded-lg border border-white/20 px-4 py-2 md:hidden"
           >
             ☰ {isArabic ? "القائمة" : "Menu"}
           </button>
@@ -414,7 +441,7 @@ export default function HomePage() {
           <div
             className={`${
               menuOpen ? "flex" : "hidden"
-            } absolute right-0 top-full w-full flex-col border-b border-white/10 bg-[#071b30] p-3 md:static md:flex md:w-auto md:flex-row md:items-center md:gap-1 md:border-0 md:bg-transparent md:p-0`}
+            } absolute right-0 top-full w-full max-w-full flex-col border-b border-white/10 bg-[#071b30] p-3 md:static md:flex md:w-auto md:flex-row md:items-center md:gap-1 md:border-0 md:bg-transparent md:p-0`}
           >
             <a className="nav-link active" href="#">
               {t.home}
@@ -438,7 +465,7 @@ export default function HomePage() {
 
           <a
             href="/admin/login"
-            className="rounded-lg border border-[#d9b65d] px-4 py-2 text-sm font-bold text-[#f0d58b] transition hover:bg-[#d9b65d] hover:text-[#071b30]"
+            className="shrink-0 rounded-lg border border-[#d9b65d] px-3 py-2 text-xs font-bold text-[#f0d58b] transition hover:bg-[#d9b65d] hover:text-[#071b30] sm:px-4 sm:text-sm"
           >
             {t.admin}
           </a>
@@ -446,7 +473,7 @@ export default function HomePage() {
       </nav>
 
       {/* الواجهة الرئيسية */}
-      <section className="relative overflow-hidden bg-[#071b30]">
+      <section className="relative w-full max-w-full overflow-hidden bg-[#071b30]">
         <div className="absolute inset-0">
           <img
             src="/iraq-flag.jpg"
@@ -456,25 +483,25 @@ export default function HomePage() {
           <div className="absolute inset-0 bg-gradient-to-l from-[#06182b] via-[#06182b]/90 to-[#06182b]/40" />
         </div>
 
-        <div className="relative mx-auto grid min-h-[350px] max-w-[1400px] items-center gap-8 px-6 py-16 md:grid-cols-2">
-          <div className="order-2 text-center md:order-1 md:text-right">
-            <p className="mb-4 font-bold text-[#e4c36e]">
+        <div className="relative mx-auto grid min-h-[350px] w-full max-w-[1400px] grid-cols-1 items-center gap-8 px-4 py-12 md:grid-cols-2 md:px-6 md:py-16">
+          <div className="order-2 min-w-0 max-w-full text-center md:order-1 md:text-right">
+            <p className="mb-4 break-words font-bold text-[#e4c36e]">
               {t.subtitle}
             </p>
 
-            <h2 className="text-3xl font-black leading-relaxed text-[#f0d58b] md:text-5xl">
+            <h2 className="break-words text-3xl font-black leading-relaxed text-[#f0d58b] md:text-5xl">
               {t.heroTitle1}
               <br />
               {t.heroTitle2}
             </h2>
 
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-9 text-slate-200 md:mx-0 md:text-lg">
+            <p className="mx-auto mt-5 max-w-2xl break-words text-base leading-9 text-slate-200 md:mx-0 md:text-lg">
               {t.heroDescription}
             </p>
 
-            {/* شريط الأخبار العاجلة المتحرك */}
-            <div className="breaking-news mt-8 flex w-full items-center overflow-hidden rounded-xl border border-[#d9b65d]/60 bg-[#06182b] shadow-lg">
-              <div className="breaking-label shrink-0 bg-[#d9b65d] px-4 py-4 font-black text-[#071b30]">
+            {/* شريط الأخبار العاجلة */}
+            <div className="breaking-news mt-8 flex w-full min-w-0 max-w-full items-center overflow-hidden rounded-xl border border-[#d9b65d]/60 bg-[#06182b] shadow-lg">
+              <div className="breaking-label shrink-0 bg-[#d9b65d] px-2 py-4 font-black text-[#071b30] sm:px-4">
                 <span className="block whitespace-nowrap">
                   ⚡ {t.breaking}
                 </span>
@@ -482,7 +509,7 @@ export default function HomePage() {
 
               <div className="ticker-window min-w-0 flex-1">
                 <div className="ticker-track">
-                  {[...tickerItems, ...tickerItems].map((item, index) => (
+                  {repeatedTickerItems.map((item, index) => (
                     <span
                       key={`${index}-${item}`}
                       className="ticker-item"
@@ -503,7 +530,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="order-1 flex justify-center md:order-2">
+          <div className="order-1 flex min-w-0 justify-center md:order-2">
             <div className="flag-perspective w-full max-w-lg">
               <div className="flag-card relative overflow-hidden rounded-2xl border border-[#d9b65d]/50 shadow-2xl">
                 <img
@@ -514,11 +541,11 @@ export default function HomePage() {
 
                 <div className="absolute inset-0 bg-gradient-to-t from-[#06182b]/90 via-transparent to-transparent" />
 
-                <div className="absolute bottom-5 right-5">
-                  <p className="text-xl font-black text-white">
+                <div className="absolute bottom-5 right-5 max-w-[90%]">
+                  <p className="break-words text-xl font-black text-white">
                     {t.memory}
                   </p>
-                  <p className="mt-1 text-sm text-[#e4c36e]">
+                  <p className="mt-1 break-words text-sm text-[#e4c36e]">
                     {t.memoryDetails}
                   </p>
                 </div>
@@ -529,9 +556,9 @@ export default function HomePage() {
       </section>
 
       {/* المحتوى الرئيسي */}
-      <section className="mx-auto grid max-w-[1400px] gap-5 px-4 py-8 lg:grid-cols-[260px_1fr_320px]">
-        <aside className="h-fit rounded-2xl border border-[#d9b65d]/40 bg-[#071b30] p-4 shadow-lg">
-          <h3 className="mb-4 text-lg font-black text-[#f0d58b]">
+      <section className="mx-auto grid w-full max-w-[1400px] grid-cols-1 gap-5 overflow-hidden px-4 py-8 lg:grid-cols-[260px_minmax(0,1fr)_320px]">
+        <aside className="h-fit min-w-0 rounded-2xl border border-[#d9b65d]/40 bg-[#071b30] p-4 shadow-lg">
+          <h3 className="mb-4 break-words text-lg font-black text-[#f0d58b]">
             {t.quickAccess}
           </h3>
 
@@ -546,13 +573,16 @@ export default function HomePage() {
         {/* أبرز الأخبار */}
         <div
           id="news"
-          className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg"
+          className="min-w-0 overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg"
         >
-          <div className="flex items-center justify-between bg-[#071b30] px-5 py-4">
-            <h3 className="font-black text-[#f0d58b]">
+          <div className="flex min-w-0 items-center justify-between gap-2 bg-[#071b30] px-4 py-4 sm:px-5">
+            <h3 className="break-words font-black text-[#f0d58b]">
               {t.featuredNews}
             </h3>
-            <a href="#content-sections" className="text-sm text-white">
+            <a
+              href="#content-sections"
+              className="shrink-0 text-sm text-white"
+            >
               {t.showNews}
             </a>
           </div>
@@ -562,11 +592,11 @@ export default function HomePage() {
               {t.loading}
             </div>
           ) : news.length > 0 ? (
-            <div className="grid gap-0 md:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-1 gap-0 md:grid-cols-2">
               {news.slice(0, 2).map((item) => (
                 <article
                   key={item.id}
-                  className="border-b border-slate-200 p-4 text-slate-900"
+                  className="min-w-0 border-b border-slate-200 p-4 text-slate-900"
                 >
                   {item.cover_image_url && (
                     <img
@@ -576,11 +606,11 @@ export default function HomePage() {
                     />
                   )}
 
-                  <h4 className="font-black leading-7">
+                  <h4 className="break-words font-black leading-7">
                     {item.title}
                   </h4>
 
-                  <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">
+                  <p className="mt-2 line-clamp-3 break-words text-sm leading-6 text-slate-600">
                     {getDescription(item)}
                   </p>
 
@@ -600,13 +630,13 @@ export default function HomePage() {
         {/* نبذة */}
         <aside
           id="about"
-          className="h-fit rounded-2xl border border-[#d9b65d]/40 bg-[#071b30] p-5 shadow-lg"
+          className="h-fit min-w-0 rounded-2xl border border-[#d9b65d]/40 bg-[#071b30] p-5 shadow-lg"
         >
           <h3 className="mb-3 text-lg font-black text-[#f0d58b]">
             {t.about}
           </h3>
 
-          <p className="text-sm leading-8 text-slate-200">
+          <p className="break-words text-sm leading-8 text-slate-200">
             {t.aboutText}
           </p>
 
@@ -649,23 +679,24 @@ export default function HomePage() {
       </section>
 
       {/* روابط الأقسام */}
-      <section className="mx-auto max-w-[1400px] px-4 pb-8">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <section className="mx-auto w-full max-w-[1400px] overflow-hidden px-4 pb-8">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
           {sections.map((section) => (
             <button
               key={section.id}
+              type="button"
               onClick={() => {
                 setActiveSection(section.id);
                 document
                   .getElementById("content-sections")
                   ?.scrollIntoView({ behavior: "smooth" });
               }}
-              className="rounded-xl border border-[#d9b65d]/40 bg-[#071b30] p-5 text-center transition hover:-translate-y-1 hover:border-[#f0d58b] hover:bg-[#102b46]"
+              className="min-w-0 rounded-xl border border-[#d9b65d]/40 bg-[#071b30] p-5 text-center transition hover:-translate-y-1 hover:border-[#f0d58b] hover:bg-[#102b46]"
             >
               <span className="block text-3xl text-[#f0d58b]">
                 {section.icon}
               </span>
-              <span className="mt-3 block font-bold text-white">
+              <span className="mt-3 block break-words font-bold text-white">
                 {section.title}
               </span>
             </button>
@@ -676,18 +707,19 @@ export default function HomePage() {
       {/* الأقسام المرتبطة بقاعدة البيانات */}
       <section
         id="content-sections"
-        className="bg-white py-10 text-slate-900"
+        className="w-full max-w-full overflow-hidden bg-white py-10 text-slate-900"
       >
-        <div className="mx-auto max-w-[1400px] px-4">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-2xl font-black text-[#09213a]">
+        <div className="mx-auto w-full max-w-[1400px] px-4">
+          <div className="mb-6 flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <h2 className="break-words text-2xl font-black text-[#09213a]">
               {t.platformContent}
             </h2>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex max-w-full flex-wrap gap-2">
               {sections.map((section) => (
                 <button
                   key={section.id}
+                  type="button"
                   onClick={() => setActiveSection(section.id)}
                   className={`rounded-lg px-4 py-2 text-sm font-bold ${
                     activeSection === section.id
@@ -701,7 +733,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <h3 className="mb-5 text-xl font-black text-[#a17a25]">
+          <h3 className="mb-5 break-words text-xl font-black text-[#a17a25]">
             {sections.find((s) => s.id === activeSection)?.title}
           </h3>
 
@@ -714,11 +746,11 @@ export default function HomePage() {
               {t.noContent}
             </p>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {activeItems.map((item) => (
                 <article
                   key={item.id}
-                  className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+                  className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                 >
                   {item.cover_image_url && (
                     <img
@@ -728,17 +760,17 @@ export default function HomePage() {
                     />
                   )}
 
-                  <div className="p-5">
-                    <h4 className="text-lg font-black leading-8 text-[#09213a]">
+                  <div className="min-w-0 p-5">
+                    <h4 className="break-words text-lg font-black leading-8 text-[#09213a]">
                       {item.title}
                     </h4>
 
-                    <p className="mt-2 line-clamp-4 text-sm leading-7 text-slate-600">
+                    <p className="mt-2 line-clamp-4 break-words text-sm leading-7 text-slate-600">
                       {getDescription(item)}
                     </p>
 
                     {item.location && (
-                      <p className="mt-3 text-sm text-slate-500">
+                      <p className="mt-3 break-words text-sm text-slate-500">
                         📍 {item.location}
                       </p>
                     )}
@@ -770,27 +802,30 @@ export default function HomePage() {
       </section>
 
       {/* طلب العضوية */}
-      <section id="membership" className="bg-[#071b30] py-14">
-        <div className="mx-auto grid max-w-[1100px] gap-8 px-5 md:grid-cols-2">
-          <div>
+      <section
+        id="membership"
+        className="w-full max-w-full overflow-hidden bg-[#071b30] py-14"
+      >
+        <div className="mx-auto grid w-full max-w-[1100px] grid-cols-1 gap-8 px-4 md:grid-cols-2 md:px-5">
+          <div className="min-w-0">
             <p className="font-bold text-[#d9b65d]">
               {t.memberPortal}
             </p>
 
-            <h2 className="mt-3 text-3xl font-black leading-relaxed text-white">
+            <h2 className="mt-3 break-words text-3xl font-black leading-relaxed text-white">
               {t.membershipTitle}
             </h2>
 
-            <p className="mt-4 leading-8 text-slate-300">
+            <p className="mt-4 break-words leading-8 text-slate-300">
               {t.membershipDescription}
             </p>
           </div>
 
           <form
             onSubmit={submitMembership}
-            className="rounded-2xl border border-[#d9b65d]/40 bg-white p-6 text-slate-900 shadow-xl"
+            className="min-w-0 rounded-2xl border border-[#d9b65d]/40 bg-white p-4 text-slate-900 shadow-xl sm:p-6"
           >
-            <h3 className="mb-5 text-xl font-black text-[#09213a]">
+            <h3 className="mb-5 break-words text-xl font-black text-[#09213a]">
               {t.membershipForm}
             </h3>
 
@@ -845,7 +880,7 @@ export default function HomePage() {
             </button>
 
             {formMessage && (
-              <p className="mt-4 rounded-lg bg-slate-100 p-3 text-center text-sm">
+              <p className="mt-4 break-words rounded-lg bg-slate-100 p-3 text-center text-sm">
                 {formMessage}
               </p>
             )}
@@ -854,8 +889,8 @@ export default function HomePage() {
       </section>
 
       {/* التذييل */}
-      <footer className="border-t border-[#d9b65d]/30 bg-[#041321] px-5 py-8 text-center">
-        <h3 className="font-black text-[#f0d58b]">
+      <footer className="w-full max-w-full overflow-hidden border-t border-[#d9b65d]/30 bg-[#041321] px-4 py-8 text-center">
+        <h3 className="break-words font-black text-[#f0d58b]">
           {isArabic
             ? "حشد السجناء والمعتقلين والمحتجزين السياسيين"
             : "Gathering of Political Prisoners, Detainees and Internees"}
@@ -899,8 +934,26 @@ export default function HomePage() {
       </footer>
 
       <style jsx global>{`
+        html,
+        body {
+          width: 100%;
+          max-width: 100%;
+          overflow-x: hidden;
+        }
+
+        *,
+        *::before,
+        *::after {
+          box-sizing: border-box;
+        }
+
+        img {
+          max-width: 100%;
+        }
+
         .nav-link {
           display: block;
+          max-width: 100%;
           border-radius: 9px;
           padding: 11px 14px;
           color: #f1f5f9;
@@ -917,6 +970,7 @@ export default function HomePage() {
 
         .dark-button {
           display: inline-block;
+          max-width: 100%;
           border: 1px solid #8293a7;
           border-radius: 9px;
           background: #102b46;
@@ -927,6 +981,7 @@ export default function HomePage() {
 
         .quick-link {
           display: block;
+          max-width: 100%;
           margin-top: 9px;
           border: 1px solid #344b62;
           border-radius: 9px;
@@ -954,6 +1009,8 @@ export default function HomePage() {
         .form-input {
           display: block;
           width: 100%;
+          max-width: 100%;
+          min-width: 0;
           border: 1px solid #d5dce5;
           border-radius: 8px;
           background: #f8fafc;
@@ -967,22 +1024,23 @@ export default function HomePage() {
           box-shadow: 0 0 0 3px #c99b3c22;
         }
 
-        /* شريط الأخبار المتحرك */
         .breaking-news {
           min-height: 54px;
+          max-width: 100%;
         }
 
         .breaking-label {
           position: relative;
           z-index: 2;
-          height: 100%;
           display: flex;
+          height: 100%;
           align-items: center;
           align-self: stretch;
           font-size: 13px;
         }
 
         .ticker-window {
+          min-width: 0;
           overflow: hidden;
           white-space: nowrap;
         }
@@ -991,11 +1049,13 @@ export default function HomePage() {
           display: flex;
           width: max-content;
           align-items: center;
-          animation: tickerMove 35s linear infinite;
+          animation: tickerMove 18s linear infinite;
+          will-change: transform;
         }
 
         .ticker-item {
           display: inline-flex;
+          flex-shrink: 0;
           align-items: center;
           padding: 15px 12px;
           color: #f8e7b5;
@@ -1016,7 +1076,6 @@ export default function HomePage() {
           }
         }
 
-        /* حركة العلم */
         .flag-perspective {
           perspective: 1200px;
         }
@@ -1047,13 +1106,17 @@ export default function HomePage() {
 
         @media (max-width: 640px) {
           .breaking-label {
-            padding-left: 10px;
-            padding-right: 10px;
+            padding-left: 9px;
+            padding-right: 9px;
             font-size: 11px;
           }
 
           .ticker-item {
             font-size: 12px;
+          }
+
+          .nav-link {
+            padding: 12px;
           }
         }
 
