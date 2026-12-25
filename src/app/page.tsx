@@ -1231,7 +1231,7 @@ export default function HomePage() {
           display: flex;
           width: max-content;
           align-items: center;
-          animation: tickerMove 18s linear infinite;
+          animation: tickerMove 5s linear infinite;
           will-change: transform;
         }
 
