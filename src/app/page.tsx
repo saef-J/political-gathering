@@ -174,6 +174,7 @@ export default function HomePage() {
   const [sending, setSending] = useState(false);
   const [formMessage, setFormMessage] = useState("");
 
+  // تحميل جميع المنشورات المنشورة دون تحديد عدد
   useEffect(() => {
     setCurrentYear(new Date().getFullYear());
 
@@ -191,32 +192,39 @@ export default function HomePage() {
             .from("news")
             .select("*")
             .eq("status", "published")
-            .not("published_at", "is", null)
-            .order("published_at", { ascending: false })
-            .limit(6),
+            .order("published_at", {
+              ascending: false,
+              nullsFirst: false,
+            }),
 
           supabase
             .from("news")
             .select("id,title,ticker_enabled")
             .eq("status", "published")
-            .not("published_at", "is", null)
             .eq("ticker_enabled", true)
-            .order("published_at", { ascending: false })
+            .order("published_at", {
+              ascending: false,
+              nullsFirst: false,
+            })
             .limit(20),
 
           supabase
             .from("statements")
             .select("*")
             .eq("status", "published")
-            .order("published_at", { ascending: false })
-            .limit(6),
+            .order("published_at", {
+              ascending: false,
+              nullsFirst: false,
+            }),
 
           supabase
             .from("events")
             .select("*")
             .eq("status", "published")
-            .order("starts_at", { ascending: false })
-            .limit(6),
+            .order("starts_at", {
+              ascending: false,
+              nullsFirst: false,
+            }),
         ]);
 
         if (newsResult.error) {
@@ -641,6 +649,7 @@ export default function HomePage() {
                     <img
                       src={item.cover_image_url}
                       alt={item.title}
+                      loading="lazy"
                       className="mb-3 h-36 w-full rounded-xl object-cover"
                     />
                   )}
@@ -803,6 +812,7 @@ export default function HomePage() {
                     <img
                       src={item.cover_image_url}
                       alt={item.title}
+                      loading="lazy"
                       className="h-48 w-full object-cover"
                     />
                   )}
