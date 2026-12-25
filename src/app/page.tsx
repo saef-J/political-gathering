@@ -447,7 +447,7 @@ export default function HomePage() {
         </div>
 
         <div className="relative mx-auto flex w-full max-w-[1400px] flex-col items-center justify-center gap-3 px-4 py-7 text-center md:flex-row md:gap-8 md:px-5">
-          <div className="flex h-24 w-40 shrink-0 items-center justify-center md:h-28 md:w-48">
+          <div className="flex h-40 w-64 shrink-0 items-center justify-center md:h-28 md:w-48">
             <img
               src="/institution-logo.png?v=2"
               alt="شعار الحشد"
