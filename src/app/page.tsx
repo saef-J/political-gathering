@@ -11,6 +11,7 @@ type ContentItem = {
   summary?: string | null;
   body?: string | null;
   description?: string | null;
+  content?: string | null;
   cover_image_url?: string | null;
   file_url?: string | null;
   file_type?: string | null;
@@ -80,6 +81,15 @@ const translations = {
     breaking: "الأخبار العاجلة",
     noBreaking: "تابع آخر أخبار ونشاطات الحشد",
     gatheringName: "حشد السجناء والمعتقلين والمحتجزين السياسيين",
+    readNews: "اقرأ الخبر كاملاً",
+    newsDetails: "تفاصيل الخبر",
+    newsSummary: "ملخص الخبر",
+    newsContent: "محتوى الخبر",
+    newsDate: "تاريخ النشر",
+    closeNews: "إغلاق",
+    backToNews: "العودة إلى الأخبار",
+    noSummary: "لا يوجد ملخص لهذا الخبر.",
+    noBody: "لا يوجد محتوى إضافي لهذا الخبر.",
   },
 
   en: {
@@ -136,6 +146,15 @@ const translations = {
     breaking: "BREAKING NEWS",
     noBreaking: "Follow the latest news and activities",
     gatheringName: "Gathering of Political Prisoners, Detainees and Internees",
+    readNews: "Read Full Article",
+    newsDetails: "News Details",
+    newsSummary: "News Summary",
+    newsContent: "Full Article",
+    newsDate: "Publication Date",
+    closeNews: "Close",
+    backToNews: "Back to News",
+    noSummary: "No summary is available for this news item.",
+    noBody: "No additional content is available for this news item.",
   },
 };
 
@@ -159,6 +178,9 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [currentYear, setCurrentYear] = useState<number | null>(null);
+
+  // الخبر الذي يختاره الزائر لقراءة تفاصيله
+  const [selectedNews, setSelectedNews] = useState<ContentItem | null>(null);
 
   const [form, setForm] = useState({
     full_name: "",
@@ -306,8 +328,41 @@ export default function HomePage() {
   }
 
   function getDescription(item: ContentItem) {
-    return item.summary || item.description || item.body || "";
+    return item.summary || item.description || item.body || item.content || "";
   }
+
+  function getNewsSummary(item: ContentItem) {
+    return item.summary || item.description || "";
+  }
+
+  function getNewsBody(item: ContentItem) {
+    return item.body || item.content || "";
+  }
+
+  function openNews(item: ContentItem) {
+    setSelectedNews(item);
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeNews() {
+    setSelectedNews(null);
+    document.body.style.overflow = "";
+  }
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        closeNews();
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+      document.body.style.overflow = "";
+    };
+  }, []);
 
   const tickerItems = tickerNews.length
     ? tickerNews.map((item) => item.title)
@@ -594,19 +649,22 @@ export default function HomePage() {
           ) : news.length > 0 ? (
             <div className="grid min-w-0 grid-cols-1 gap-0 md:grid-cols-2">
               {news.slice(0, 2).map((item) => (
-                <article
+                <button
+                  type="button"
                   key={item.id}
-                  className="min-w-0 border-b border-slate-200 p-4 text-slate-900"
+                  onClick={() => openNews(item)}
+                  className="news-card-button min-w-0 border-b border-slate-200 p-4 text-start text-slate-900 transition hover:bg-slate-50"
+                  aria-label={`${t.readNews}: ${item.title}`}
                 >
                   {item.cover_image_url && (
                     <img
                       src={item.cover_image_url}
                       alt={item.title}
-                      className="mb-3 h-36 w-full rounded-xl object-cover"
+                      className="mb-3 h-44 w-full rounded-xl object-cover"
                     />
                   )}
 
-                  <h4 className="break-words font-black leading-7">
+                  <h4 className="break-words text-lg font-black leading-8">
                     {item.title}
                   </h4>
 
@@ -617,7 +675,11 @@ export default function HomePage() {
                   <p className="mt-3 text-xs text-slate-400">
                     {formatDate(item.published_at || item.created_at)}
                   </p>
-                </article>
+
+                  <span className="mt-4 inline-flex rounded-lg bg-[#09213a] px-4 py-2 text-sm font-bold text-[#f0d58b]">
+                    {t.readNews} ←
+                  </span>
+                </button>
               ))}
             </div>
           ) : (
@@ -750,7 +812,25 @@ export default function HomePage() {
               {activeItems.map((item) => (
                 <article
                   key={item.id}
-                  className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+                  onClick={() => {
+                    if (activeSection === "news") openNews(item);
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      activeSection === "news" &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      openNews(item);
+                    }
+                  }}
+                  role={activeSection === "news" ? "button" : undefined}
+                  tabIndex={activeSection === "news" ? 0 : undefined}
+                  className={`min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-lg ${
+                    activeSection === "news"
+                      ? "cursor-pointer hover:-translate-y-1 hover:border-[#d9b65d] focus:outline-none focus:ring-2 focus:ring-[#c99b3c]"
+                      : "hover:-translate-y-1"
+                  }`}
                 >
                   {item.cover_image_url && (
                     <img
@@ -783,11 +863,18 @@ export default function HomePage() {
                       )}
                     </p>
 
+                    {activeSection === "news" && (
+                      <span className="mt-4 inline-flex rounded-lg bg-[#09213a] px-4 py-2 text-sm font-bold text-[#f0d58b]">
+                        {t.readNews} ←
+                      </span>
+                    )}
+
                     {item.file_url && (
                       <a
                         href={item.file_url}
                         target="_blank"
                         rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
                         className="mt-4 inline-block rounded-lg bg-[#09213a] px-4 py-2 text-sm font-bold text-[#f0d58b]"
                       >
                         {t.openFile}
@@ -800,6 +887,101 @@ export default function HomePage() {
           )}
         </div>
       </section>
+
+      {/* نافذة قراءة الخبر بالكامل */}
+      {selectedNews && (
+        <div
+          className="news-detail-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeNews();
+          }}
+          role="presentation"
+        >
+          <article
+            className="news-detail-modal"
+            dir={isArabic ? "rtl" : "ltr"}
+            lang={language}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="news-detail-title"
+          >
+            <div className="news-detail-topbar">
+              <span>{t.newsDetails}</span>
+
+              <button
+                type="button"
+                onClick={closeNews}
+                className="news-close-button"
+                aria-label={t.closeNews}
+              >
+                ×
+              </button>
+            </div>
+
+            {selectedNews.cover_image_url && (
+              <div className="news-detail-image-wrap">
+                <img
+                  src={selectedNews.cover_image_url}
+                  alt={selectedNews.title}
+                  className="news-detail-image"
+                />
+              </div>
+            )}
+
+            <div className="news-detail-content">
+              <p className="news-detail-date">
+                {t.newsDate}:{" "}
+                {formatDate(
+                  selectedNews.published_at || selectedNews.created_at
+                )}
+              </p>
+
+              <h2 id="news-detail-title" className="news-detail-title">
+                {selectedNews.title}
+              </h2>
+
+              <section className="news-summary-section">
+                <h3>{t.newsSummary}</h3>
+                <p>
+                  {getNewsSummary(selectedNews) || t.noSummary}
+                </p>
+              </section>
+
+              <section className="news-body-section">
+                <h3>{t.newsContent}</h3>
+                <p>
+                  {getNewsBody(selectedNews) || t.noBody}
+                </p>
+              </section>
+
+              {selectedNews.location && (
+                <p className="news-detail-location">
+                  📍 {selectedNews.location}
+                </p>
+              )}
+
+              {selectedNews.file_url && (
+                <a
+                  href={selectedNews.file_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="news-detail-file"
+                >
+                  {t.openFile} ↗
+                </a>
+              )}
+
+              <button
+                type="button"
+                onClick={closeNews}
+                className="news-back-button"
+              >
+                ← {t.backToNews}
+              </button>
+            </div>
+          </article>
+        </div>
+      )}
 
       {/* طلب العضوية */}
       <section
@@ -1104,6 +1286,192 @@ export default function HomePage() {
           }
         }
 
+        /* نافذة تفاصيل الخبر */
+        .news-detail-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 100;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow-y: auto;
+          padding: 20px;
+          background: rgba(2, 10, 19, 0.88);
+          backdrop-filter: blur(7px);
+        }
+
+        .news-detail-modal {
+          position: relative;
+          width: 100%;
+          max-width: 1000px;
+          max-height: 94vh;
+          overflow-y: auto;
+          border: 1px solid rgba(217, 182, 93, 0.65);
+          border-radius: 18px;
+          background: #ffffff;
+          color: #10243a;
+          box-shadow: 0 25px 90px rgba(0, 0, 0, 0.55);
+          animation: newsModalIn 0.25s ease-out;
+        }
+
+        @keyframes newsModalIn {
+          from {
+            opacity: 0;
+            transform: translateY(18px) scale(0.985);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        .news-detail-topbar {
+          position: sticky;
+          top: 0;
+          z-index: 5;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 15px;
+          min-height: 58px;
+          padding: 10px 20px;
+          border-bottom: 1px solid rgba(217, 182, 93, 0.4);
+          background: #071b30;
+          color: #f0d58b;
+          font-size: 15px;
+          font-weight: 900;
+        }
+
+        .news-close-button {
+          display: flex;
+          width: 38px;
+          height: 38px;
+          flex-shrink: 0;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid rgba(240, 213, 139, 0.5);
+          border-radius: 50%;
+          background: transparent;
+          color: #f0d58b;
+          font-size: 28px;
+          line-height: 1;
+          transition: 0.2s;
+        }
+
+        .news-close-button:hover {
+          background: #d9b65d;
+          color: #071b30;
+        }
+
+        .news-detail-image-wrap {
+          display: flex;
+          width: 100%;
+          min-height: 180px;
+          max-height: 600px;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+          background: #101c29;
+        }
+
+        .news-detail-image {
+          display: block;
+          width: 100%;
+          max-height: 600px;
+          object-fit: contain;
+        }
+
+        .news-detail-content {
+          padding: 28px clamp(18px, 5vw, 55px) 40px;
+        }
+
+        .news-detail-date {
+          margin-bottom: 12px;
+          color: #9a762d;
+          font-size: 14px;
+          font-weight: 800;
+        }
+
+        .news-detail-title {
+          margin: 0 0 28px;
+          color: #09213a;
+          font-size: clamp(25px, 4vw, 38px);
+          font-weight: 900;
+          line-height: 1.8;
+          overflow-wrap: anywhere;
+        }
+
+        .news-summary-section,
+        .news-body-section {
+          margin-top: 22px;
+          border-radius: 12px;
+          padding: 20px;
+        }
+
+        .news-summary-section {
+          border: 1px solid #e7d5a8;
+          background: #fbf8f0;
+        }
+
+        .news-body-section {
+          border: 1px solid #e1e6ed;
+          background: #f7f9fc;
+        }
+
+        .news-summary-section h3,
+        .news-body-section h3 {
+          margin: 0 0 12px;
+          color: #9a762d;
+          font-size: 20px;
+          font-weight: 900;
+        }
+
+        .news-summary-section p,
+        .news-body-section p {
+          margin: 0;
+          color: #26384b;
+          font-size: clamp(17px, 2vw, 20px);
+          font-weight: 500;
+          line-height: 2.2;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+
+        .news-detail-location {
+          margin-top: 20px;
+          color: #475569;
+          font-size: 16px;
+        }
+
+        .news-detail-file {
+          display: inline-flex;
+          margin-top: 20px;
+          border-radius: 8px;
+          background: #09213a;
+          padding: 12px 18px;
+          color: #f0d58b;
+          font-weight: 800;
+          text-decoration: none;
+        }
+
+        .news-back-button {
+          display: block;
+          width: 100%;
+          margin-top: 30px;
+          border: 1px solid #d9b65d;
+          border-radius: 10px;
+          background: #09213a;
+          padding: 15px 20px;
+          color: #f0d58b;
+          font-size: 16px;
+          font-weight: 900;
+          transition: 0.2s;
+        }
+
+        .news-back-button:hover {
+          background: #143958;
+        }
+
         @media (max-width: 640px) {
           .breaking-label {
             padding-left: 9px;
@@ -1118,11 +1486,62 @@ export default function HomePage() {
           .nav-link {
             padding: 12px;
           }
+
+          .news-detail-backdrop {
+            align-items: flex-start;
+            padding: 8px;
+          }
+
+          .news-detail-modal {
+            max-height: 96vh;
+            border-radius: 13px;
+          }
+
+          .news-detail-topbar {
+            min-height: 52px;
+            padding: 8px 14px;
+          }
+
+          .news-detail-image-wrap {
+            max-height: 420px;
+          }
+
+          .news-detail-image {
+            max-height: 420px;
+          }
+
+          .news-detail-content {
+            padding: 20px 15px 28px;
+          }
+
+          .news-detail-title {
+            margin-bottom: 20px;
+            font-size: 25px;
+            line-height: 1.8;
+          }
+
+          .news-summary-section,
+          .news-body-section {
+            margin-top: 16px;
+            padding: 16px;
+          }
+
+          .news-summary-section h3,
+          .news-body-section h3 {
+            font-size: 18px;
+          }
+
+          .news-summary-section p,
+          .news-body-section p {
+            font-size: 17px;
+            line-height: 2.1;
+          }
         }
 
         @media (prefers-reduced-motion: reduce) {
           .flag-card,
-          .ticker-track {
+          .ticker-track,
+          .news-detail-modal {
             animation: none;
           }
         }
