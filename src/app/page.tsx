@@ -11,7 +11,6 @@ type ContentItem = {
   summary?: string | null;
   body?: string | null;
   description?: string | null;
-  content?: string | null;
   cover_image_url?: string | null;
   file_url?: string | null;
   file_type?: string | null;
@@ -58,6 +57,9 @@ const translations = {
     platformContent: "محتوى المنصة",
     noContent: "لا توجد مواد منشورة في هذا القسم حالياً.",
     openFile: "فتح الوثيقة أو الملف",
+    readMore: "اقرأ التفاصيل كاملة ←",
+    close: "إغلاق",
+    fullContent: "التفاصيل الكاملة",
     memberPortal: "بوابة الأعضاء",
     membershipTitle: "طلب الانتساب والتواصل",
     membershipDescription:
@@ -80,18 +82,7 @@ const translations = {
     dateLocale: "ar-IQ",
     breaking: "الأخبار العاجلة",
     noBreaking: "تابع آخر أخبار ونشاطات الحشد",
-    gatheringName: "حشد السجناء والمعتقلين والمحتجزين السياسيين",
-    readNews: "اقرأ الخبر كاملاً",
-    newsDetails: "تفاصيل الخبر",
-    newsSummary: "ملخص الخبر",
-    newsContent: "محتوى الخبر",
-    newsDate: "تاريخ النشر",
-    closeNews: "إغلاق",
-    backToNews: "العودة إلى الأخبار",
-    noSummary: "لا يوجد ملخص لهذا الخبر.",
-    noBody: "لا يوجد محتوى إضافي لهذا الخبر.",
   },
-
   en: {
     topContact: "Contact us",
     home: "Home",
@@ -122,6 +113,9 @@ const translations = {
     platformContent: "Platform Content",
     noContent: "No published content in this section yet.",
     openFile: "Open Document or File",
+    readMore: "Read full details ←",
+    close: "Close",
+    fullContent: "Full Details",
     memberPortal: "Members Portal",
     membershipTitle: "Membership Application & Contact",
     membershipDescription:
@@ -145,16 +139,6 @@ const translations = {
     dateLocale: "en-US",
     breaking: "BREAKING NEWS",
     noBreaking: "Follow the latest news and activities",
-    gatheringName: "Gathering of Political Prisoners, Detainees and Internees",
-    readNews: "Read Full Article",
-    newsDetails: "News Details",
-    newsSummary: "News Summary",
-    newsContent: "Full Article",
-    newsDate: "Publication Date",
-    closeNews: "Close",
-    backToNews: "Back to News",
-    noSummary: "No summary is available for this news item.",
-    noBody: "No additional content is available for this news item.",
   },
 };
 
@@ -175,12 +159,10 @@ export default function HomePage() {
   const [events, setEvents] = useState<ContentItem[]>([]);
 
   const [activeSection, setActiveSection] = useState("news");
+  const [selectedItem, setSelectedItem] = useState<ContentItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [currentYear, setCurrentYear] = useState<number | null>(null);
-
-  // الخبر الذي يختاره الزائر لقراءة تفاصيله
-  const [selectedNews, setSelectedNews] = useState<ContentItem | null>(null);
 
   const [form, setForm] = useState({
     full_name: "",
@@ -278,6 +260,26 @@ export default function HomePage() {
     loadContent();
   }, []);
 
+  useEffect(() => {
+    if (!selectedItem) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSelectedItem(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedItem]);
+
   const activeItems =
     activeSection === "news"
       ? news
@@ -324,45 +326,25 @@ export default function HomePage() {
 
   function formatDate(date?: string | null) {
     if (!date) return "—";
-    return new Date(date).toLocaleDateString(t.dateLocale);
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) return "—";
+
+    return parsedDate.toLocaleDateString(t.dateLocale);
   }
 
-  function getDescription(item: ContentItem) {
-    return item.summary || item.description || item.body || item.content || "";
-  }
-
-  function getNewsSummary(item: ContentItem) {
+  function getSummary(item: ContentItem) {
     return item.summary || item.description || "";
   }
 
-  function getNewsBody(item: ContentItem) {
-    return item.body || item.content || "";
+  function getFullBody(item: ContentItem) {
+    return item.body || item.description || item.summary || "";
   }
 
-  function openNews(item: ContentItem) {
-    setSelectedNews(item);
-    document.body.style.overflow = "hidden";
+  function openItem(item: ContentItem) {
+    setSelectedItem(item);
   }
-
-  function closeNews() {
-    setSelectedNews(null);
-    document.body.style.overflow = "";
-  }
-
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        closeNews();
-      }
-    }
-
-    window.addEventListener("keydown", handleEscape);
-
-    return () => {
-      window.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "";
-    };
-  }, []);
 
   const tickerItems = tickerNews.length
     ? tickerNews.map((item) => item.title)
@@ -447,9 +429,9 @@ export default function HomePage() {
         </div>
 
         <div className="relative mx-auto flex w-full max-w-[1400px] flex-col items-center justify-center gap-3 px-4 py-7 text-center md:flex-row md:gap-8 md:px-5">
-          <div className="flex h-40 w-64 shrink-0 items-center justify-center md:h-28 md:w-48">
+          <div className="flex h-40 w-64 shrink-0 items-center justify-center md:h-48 md:w-80">
             <img
-              src="/institution-logo.png?v=2"
+              src="/institution-logo.png?v=3"
               alt="شعار الحشد"
               className="max-h-full max-w-full object-contain drop-shadow-xl"
             />
@@ -650,34 +632,33 @@ export default function HomePage() {
             <div className="grid min-w-0 grid-cols-1 gap-0 md:grid-cols-2">
               {news.slice(0, 2).map((item) => (
                 <button
-                  type="button"
                   key={item.id}
-                  onClick={() => openNews(item)}
-                  className="news-card-button min-w-0 border-b border-slate-200 p-4 text-start text-slate-900 transition hover:bg-slate-50"
-                  aria-label={`${t.readNews}: ${item.title}`}
+                  type="button"
+                  onClick={() => openItem(item)}
+                  className="min-w-0 border-b border-slate-200 p-4 text-right text-slate-900 transition hover:bg-slate-50"
                 >
                   {item.cover_image_url && (
                     <img
                       src={item.cover_image_url}
                       alt={item.title}
-                      className="mb-3 h-44 w-full rounded-xl object-cover"
+                      className="mb-3 h-36 w-full rounded-xl object-cover"
                     />
                   )}
 
-                  <h4 className="break-words text-lg font-black leading-8">
+                  <h4 className="break-words text-right font-black leading-7">
                     {item.title}
                   </h4>
 
-                  <p className="mt-2 line-clamp-3 break-words text-sm leading-6 text-slate-600">
-                    {getDescription(item)}
+                  <p className="mt-2 line-clamp-3 break-words text-right text-sm leading-6 text-slate-600">
+                    {getSummary(item) || getFullBody(item)}
                   </p>
 
-                  <p className="mt-3 text-xs text-slate-400">
+                  <p className="mt-3 text-right text-xs text-slate-400">
                     {formatDate(item.published_at || item.created_at)}
                   </p>
 
-                  <span className="mt-4 inline-flex rounded-lg bg-[#09213a] px-4 py-2 text-sm font-bold text-[#f0d58b]">
-                    {t.readNews} ←
+                  <span className="mt-3 block text-right text-sm font-bold text-[#a17a25]">
+                    {t.readMore}
                   </span>
                 </button>
               ))}
@@ -699,7 +680,9 @@ export default function HomePage() {
           </h3>
 
           <p className="break-words text-sm leading-8 text-slate-200">
-            {t.aboutText}
+            {isArabic
+              ? "حشد السجناء والمعتقلين والمحتجزين السياسيين منصة تُعنى بالتوثيق والإعلام والتعريف بالقضايا والحقوق، وتسعى إلى حفظ الذاكرة الوطنية وإبراز التضحيات."
+              : "A platform dedicated to documentation, media, rights awareness, and preserving national memory."}
           </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-4">
@@ -810,27 +793,11 @@ export default function HomePage() {
           ) : (
             <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {activeItems.map((item) => (
-                <article
+                <button
                   key={item.id}
-                  onClick={() => {
-                    if (activeSection === "news") openNews(item);
-                  }}
-                  onKeyDown={(e) => {
-                    if (
-                      activeSection === "news" &&
-                      (e.key === "Enter" || e.key === " ")
-                    ) {
-                      e.preventDefault();
-                      openNews(item);
-                    }
-                  }}
-                  role={activeSection === "news" ? "button" : undefined}
-                  tabIndex={activeSection === "news" ? 0 : undefined}
-                  className={`min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-lg ${
-                    activeSection === "news"
-                      ? "cursor-pointer hover:-translate-y-1 hover:border-[#d9b65d] focus:outline-none focus:ring-2 focus:ring-[#c99b3c]"
-                      : "hover:-translate-y-1"
-                  }`}
+                  type="button"
+                  onClick={() => openItem(item)}
+                  className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white text-right shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                 >
                   {item.cover_image_url && (
                     <img
@@ -841,21 +808,21 @@ export default function HomePage() {
                   )}
 
                   <div className="min-w-0 p-5">
-                    <h4 className="break-words text-lg font-black leading-8 text-[#09213a]">
+                    <h4 className="break-words text-right text-lg font-black leading-8 text-[#09213a]">
                       {item.title}
                     </h4>
 
-                    <p className="mt-2 line-clamp-4 break-words text-sm leading-7 text-slate-600">
-                      {getDescription(item)}
+                    <p className="mt-2 line-clamp-4 break-words text-right text-sm leading-7 text-slate-600">
+                      {getSummary(item) || getFullBody(item)}
                     </p>
 
                     {item.location && (
-                      <p className="mt-3 break-words text-sm text-slate-500">
+                      <p className="mt-3 break-words text-right text-sm text-slate-500">
                         📍 {item.location}
                       </p>
                     )}
 
-                    <p className="mt-3 text-xs text-slate-400">
+                    <p className="mt-3 text-right text-xs text-slate-400">
                       {formatDate(
                         item.published_at ||
                           item.starts_at ||
@@ -863,120 +830,125 @@ export default function HomePage() {
                       )}
                     </p>
 
-                    {activeSection === "news" && (
-                      <span className="mt-4 inline-flex rounded-lg bg-[#09213a] px-4 py-2 text-sm font-bold text-[#f0d58b]">
-                        {t.readNews} ←
-                      </span>
-                    )}
-
-                    {item.file_url && (
-                      <a
-                        href={item.file_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="mt-4 inline-block rounded-lg bg-[#09213a] px-4 py-2 text-sm font-bold text-[#f0d58b]"
-                      >
-                        {t.openFile}
-                      </a>
-                    )}
+                    <span className="mt-4 block text-right text-sm font-bold text-[#a17a25]">
+                      {t.readMore}
+                    </span>
                   </div>
-                </article>
+                </button>
               ))}
             </div>
           )}
         </div>
       </section>
 
-      {/* نافذة قراءة الخبر بالكامل */}
-      {selectedNews && (
+      {/* نافذة قراءة الخبر أو البيان أو الفعالية */}
+      {selectedItem && (
         <div
-          className="news-detail-backdrop"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeNews();
-          }}
+          className="content-modal-overlay"
           role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedItem(null);
+            }
+          }}
         >
           <article
-            className="news-detail-modal"
             dir={isArabic ? "rtl" : "ltr"}
             lang={language}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="news-detail-title"
+            aria-label={selectedItem.title}
+            className="content-modal"
           >
-            <div className="news-detail-topbar">
-              <span>{t.newsDetails}</span>
+            <div className="content-modal-header">
+              <span className="text-sm font-bold text-[#f0d58b]">
+                {t.fullContent}
+              </span>
 
               <button
                 type="button"
-                onClick={closeNews}
-                className="news-close-button"
-                aria-label={t.closeNews}
+                onClick={() => setSelectedItem(null)}
+                className="content-modal-close"
+                aria-label={t.close}
               >
-                ×
+                ✕
               </button>
             </div>
 
-            {selectedNews.cover_image_url && (
-              <div className="news-detail-image-wrap">
-                <img
-                  src={selectedNews.cover_image_url}
-                  alt={selectedNews.title}
-                  className="news-detail-image"
-                />
-              </div>
+            {selectedItem.cover_image_url && (
+              <img
+                src={selectedItem.cover_image_url}
+                alt={selectedItem.title}
+                className="content-modal-image"
+              />
             )}
 
-            <div className="news-detail-content">
-              <p className="news-detail-date">
-                {t.newsDate}:{" "}
-                {formatDate(
-                  selectedNews.published_at || selectedNews.created_at
-                )}
-              </p>
-
-              <h2 id="news-detail-title" className="news-detail-title">
-                {selectedNews.title}
+            <div className="content-modal-body">
+              <h2 className="break-words text-2xl font-black leading-relaxed text-[#09213a] md:text-4xl">
+                {selectedItem.title}
               </h2>
 
-              <section className="news-summary-section">
-                <h3>{t.newsSummary}</h3>
-                <p>
-                  {getNewsSummary(selectedNews) || t.noSummary}
-                </p>
-              </section>
+              {getSummary(selectedItem) && (
+                <div className="mt-6 rounded-xl border-r-4 border-[#d9b65d] bg-[#f7f4ec] p-5">
+                  <h3 className="mb-2 text-lg font-black text-[#8c681e]">
+                    {isArabic ? "ملخص المحتوى" : "Summary"}
+                  </h3>
 
-              <section className="news-body-section">
-                <h3>{t.newsContent}</h3>
-                <p>
-                  {getNewsBody(selectedNews) || t.noBody}
-                </p>
-              </section>
+                  <p className="whitespace-pre-wrap break-words text-lg font-semibold leading-9 text-slate-700">
+                    {getSummary(selectedItem)}
+                  </p>
+                </div>
+              )}
 
-              {selectedNews.location && (
-                <p className="news-detail-location">
-                  📍 {selectedNews.location}
+              <div className="mt-7">
+                <h3 className="mb-4 text-xl font-black text-[#09213a]">
+                  {isArabic ? "المحتوى الكامل" : "Full Content"}
+                </h3>
+
+                <div className="whitespace-pre-wrap break-words text-lg leading-10 text-slate-800 md:text-xl md:leading-[2.5]">
+                  {getFullBody(selectedItem) ||
+                    (isArabic
+                      ? "لا يوجد محتوى تفصيلي لهذا المنشور."
+                      : "No additional content available.")}
+                </div>
+              </div>
+
+              {selectedItem.location && (
+                <div className="mt-6 rounded-xl bg-slate-100 p-4 text-lg font-bold text-slate-700">
+                  📍 {selectedItem.location}
+                </div>
+              )}
+
+              {(selectedItem.starts_at ||
+                selectedItem.published_at ||
+                selectedItem.created_at) && (
+                <p className="mt-6 border-t border-slate-200 pt-5 text-base text-slate-500">
+                  {isArabic ? "التاريخ: " : "Date: "}
+                  {formatDate(
+                    selectedItem.starts_at ||
+                      selectedItem.published_at ||
+                      selectedItem.created_at
+                  )}
                 </p>
               )}
 
-              {selectedNews.file_url && (
+              {selectedItem.file_url && (
                 <a
-                  href={selectedNews.file_url}
+                  href={selectedItem.file_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="news-detail-file"
+                  className="mt-6 inline-block rounded-lg bg-[#09213a] px-6 py-3 font-bold text-[#f0d58b]"
                 >
-                  {t.openFile} ↗
+                  {t.openFile}
                 </a>
               )}
 
               <button
                 type="button"
-                onClick={closeNews}
-                className="news-back-button"
+                onClick={() => setSelectedItem(null)}
+                className="mt-8 w-full rounded-xl bg-[#09213a] px-6 py-4 text-lg font-black text-[#f0d58b] transition hover:bg-[#143958]"
               >
-                ← {t.backToNews}
+                {t.close}
               </button>
             </div>
           </article>
@@ -1231,7 +1203,7 @@ export default function HomePage() {
           display: flex;
           width: max-content;
           align-items: center;
-          animation: tickerMove 5s linear infinite;
+          animation: tickerMove 8s linear infinite;
           will-change: transform;
         }
 
@@ -1286,8 +1258,8 @@ export default function HomePage() {
           }
         }
 
-        /* نافذة تفاصيل الخبر */
-        .news-detail-backdrop {
+        /* نافذة قراءة المحتوى */
+        .content-modal-overlay {
           position: fixed;
           inset: 0;
           z-index: 100;
@@ -1295,181 +1267,79 @@ export default function HomePage() {
           align-items: center;
           justify-content: center;
           overflow-y: auto;
-          padding: 20px;
-          background: rgba(2, 10, 19, 0.88);
+          padding: 18px;
+          background: rgba(2, 10, 20, 0.82);
           backdrop-filter: blur(7px);
         }
 
-        .news-detail-modal {
+        .content-modal {
           position: relative;
           width: 100%;
-          max-width: 1000px;
+          max-width: 900px;
           max-height: 94vh;
           overflow-y: auto;
-          border: 1px solid rgba(217, 182, 93, 0.65);
+          border: 1px solid #d9b65d;
           border-radius: 18px;
           background: #ffffff;
-          color: #10243a;
-          box-shadow: 0 25px 90px rgba(0, 0, 0, 0.55);
-          animation: newsModalIn 0.25s ease-out;
+          color: #09213a;
+          box-shadow: 0 25px 80px rgba(0, 0, 0, 0.4);
+          animation: modalAppear 0.22s ease-out;
         }
 
-        @keyframes newsModalIn {
-          from {
-            opacity: 0;
-            transform: translateY(18px) scale(0.985);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-
-        .news-detail-topbar {
+        .content-modal-header {
           position: sticky;
           top: 0;
           z-index: 5;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 15px;
-          min-height: 58px;
-          padding: 10px 20px;
-          border-bottom: 1px solid rgba(217, 182, 93, 0.4);
+          gap: 12px;
+          border-bottom: 1px solid #d9b65d55;
           background: #071b30;
-          color: #f0d58b;
-          font-size: 15px;
-          font-weight: 900;
+          padding: 13px 18px;
         }
 
-        .news-close-button {
+        .content-modal-close {
           display: flex;
           width: 38px;
           height: 38px;
           flex-shrink: 0;
           align-items: center;
           justify-content: center;
-          border: 1px solid rgba(240, 213, 139, 0.5);
+          border: 1px solid #d9b65d;
           border-radius: 50%;
-          background: transparent;
           color: #f0d58b;
-          font-size: 28px;
-          line-height: 1;
+          font-size: 18px;
+          font-weight: 900;
           transition: 0.2s;
         }
 
-        .news-close-button:hover {
+        .content-modal-close:hover {
           background: #d9b65d;
           color: #071b30;
         }
 
-        .news-detail-image-wrap {
-          display: flex;
-          width: 100%;
-          min-height: 180px;
-          max-height: 600px;
-          align-items: center;
-          justify-content: center;
-          overflow: hidden;
-          background: #101c29;
-        }
-
-        .news-detail-image {
+        .content-modal-image {
           display: block;
           width: 100%;
-          max-height: 600px;
+          max-height: 520px;
           object-fit: contain;
+          background: #071b30;
         }
 
-        .news-detail-content {
-          padding: 28px clamp(18px, 5vw, 55px) 40px;
+        .content-modal-body {
+          padding: 26px;
         }
 
-        .news-detail-date {
-          margin-bottom: 12px;
-          color: #9a762d;
-          font-size: 14px;
-          font-weight: 800;
-        }
-
-        .news-detail-title {
-          margin: 0 0 28px;
-          color: #09213a;
-          font-size: clamp(25px, 4vw, 38px);
-          font-weight: 900;
-          line-height: 1.8;
-          overflow-wrap: anywhere;
-        }
-
-        .news-summary-section,
-        .news-body-section {
-          margin-top: 22px;
-          border-radius: 12px;
-          padding: 20px;
-        }
-
-        .news-summary-section {
-          border: 1px solid #e7d5a8;
-          background: #fbf8f0;
-        }
-
-        .news-body-section {
-          border: 1px solid #e1e6ed;
-          background: #f7f9fc;
-        }
-
-        .news-summary-section h3,
-        .news-body-section h3 {
-          margin: 0 0 12px;
-          color: #9a762d;
-          font-size: 20px;
-          font-weight: 900;
-        }
-
-        .news-summary-section p,
-        .news-body-section p {
-          margin: 0;
-          color: #26384b;
-          font-size: clamp(17px, 2vw, 20px);
-          font-weight: 500;
-          line-height: 2.2;
-          white-space: pre-wrap;
-          overflow-wrap: anywhere;
-        }
-
-        .news-detail-location {
-          margin-top: 20px;
-          color: #475569;
-          font-size: 16px;
-        }
-
-        .news-detail-file {
-          display: inline-flex;
-          margin-top: 20px;
-          border-radius: 8px;
-          background: #09213a;
-          padding: 12px 18px;
-          color: #f0d58b;
-          font-weight: 800;
-          text-decoration: none;
-        }
-
-        .news-back-button {
-          display: block;
-          width: 100%;
-          margin-top: 30px;
-          border: 1px solid #d9b65d;
-          border-radius: 10px;
-          background: #09213a;
-          padding: 15px 20px;
-          color: #f0d58b;
-          font-size: 16px;
-          font-weight: 900;
-          transition: 0.2s;
-        }
-
-        .news-back-button:hover {
-          background: #143958;
+        @keyframes modalAppear {
+          from {
+            opacity: 0;
+            transform: translateY(12px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
         }
 
         @media (max-width: 640px) {
@@ -1487,61 +1357,32 @@ export default function HomePage() {
             padding: 12px;
           }
 
-          .news-detail-backdrop {
+          .content-modal-overlay {
             align-items: flex-start;
             padding: 8px;
           }
 
-          .news-detail-modal {
+          .content-modal {
             max-height: 96vh;
             border-radius: 13px;
           }
 
-          .news-detail-topbar {
-            min-height: 52px;
-            padding: 8px 14px;
+          .content-modal-image {
+            max-height: 300px;
           }
 
-          .news-detail-image-wrap {
-            max-height: 420px;
-          }
-
-          .news-detail-image {
-            max-height: 420px;
-          }
-
-          .news-detail-content {
-            padding: 20px 15px 28px;
-          }
-
-          .news-detail-title {
-            margin-bottom: 20px;
-            font-size: 25px;
-            line-height: 1.8;
-          }
-
-          .news-summary-section,
-          .news-body-section {
-            margin-top: 16px;
-            padding: 16px;
-          }
-
-          .news-summary-section h3,
-          .news-body-section h3 {
-            font-size: 18px;
-          }
-
-          .news-summary-section p,
-          .news-body-section p {
-            font-size: 17px;
-            line-height: 2.1;
+          .content-modal-body {
+            padding: 18px;
           }
         }
 
         @media (prefers-reduced-motion: reduce) {
           .flag-card,
-          .ticker-track,
-          .news-detail-modal {
+          .ticker-track {
+            animation: none;
+          }
+
+          .content-modal {
             animation: none;
           }
         }
